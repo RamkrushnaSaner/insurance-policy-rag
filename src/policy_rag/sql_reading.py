@@ -190,7 +190,8 @@ class ReadingCheck(QuestionCheck):
         q_plain = plain(question)
         tables = [self.tables[t] for t in checked.tables if t in self.tables]
         known = {c for f in tables for c in set(f.choices) | set(f.ages) | set(f.row_amounts) | set(f.values)}
-        known |= {"tier", "tier_cities", "age_from", "age_to"}
+        known |= {"tier", "tier_cities", "age_from", "age_to"}   # age_from / age_to: only if the tables print ages
+        #                                                     as numbers (not at migration 003; see CHANGELOG, fix 2)
         by_col: Dict[str, List[dict]] = {}
         for item in reading:
             col = item["column"]

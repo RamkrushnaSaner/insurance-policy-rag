@@ -200,8 +200,8 @@ QUESTION: {question}
 {attempts}JSON:""",
     # v3 (v3.6, after the core-80 review: correct queries were refused because code re-read the question with
     # patterns, e.g. a misspelt plan, an age in words, a place mentioned but not lived in). sql_v2 plus the reading:
-    # the model states which words of the question each value comes from, and code checks that (sql_reading.py);
-    # and one sentence on number columns (migration 004's age from and to). The example values are invented.
+    # the model states which words of the question each value comes from, and code checks that (sql_reading.py).
+    # The rules for the SQL are sql_v2's, word for word. The example values are invented.
     "sql_v3": """You read an insurance policy's numeric tables with SQL (PostgreSQL). Each table is listed below with
 its printed titles, footnotes and columns: every column's type and printed heading, and the values the columns hold
 when they hold few, exactly as printed in the policy.
@@ -243,8 +243,7 @@ Rules for the SQL:
   "12, 18 & 40 Lakhs") covers exactly those amounts; a heading with a limit (such as "> 60 lakhs") covers only the
   amounts on that side. If no column covers the asked amount, reply not_in_tables.
 - Text values: compare with = (or IN for several) to values written exactly as listed, any mark included (a value
-  printed as '5*' is written '5*'). Never compare text with BETWEEN, <, >, <= or >=; when a column also holds the
-  value as a number (such as an age from and to), compare that number instead.
+  printed as '5*' is written '5*'). Never compare text with BETWEEN, <, >, <= or >=.
 - Categories: use the categories exactly as the tables list them (plans, tiers and their places, policy types).
   Something belongs to a category only when the category's listed values name it or something that contains it
   (a town inside a listed region); never place it by a classification from outside the policy. A category listed
