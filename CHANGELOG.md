@@ -4,13 +4,62 @@
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),
   `scope_footnotes`). Before, the SQL step's block printed every footnote of every printed table it read, so a
-  premium for age 41 came with "*Only for Renewal Purposes", which the policy prints only for the ages marked *
+  premium for any age came with "*Only for Renewal Purposes", which the policy prints only for the ages marked *
   (66 and above); the answer model repeated it as a condition of the premium (5 core-80 answers). Now a footnote
   that starts with a mark applies only when a row read carries the mark: in a returned value or a value the query
   chose rows by. When the query neither returns nor chooses rows by the marked column, the footnote is kept with
   its scope stated. A footnote without a mark still applies to the whole table. Replayed on the core-80 run's 35
   answered queries: the renewal footnote stays for the 3 that read a marked age (66*, 70*, >=90*) and is dropped
   for the 23 that read ages up to 65. No schema change, no prompt change.
+- **Fix 3: the SQL step's reading, checked by code** ([`sql_reading.py`](src/policy_rag/sql_reading.py), prompt
+  `sql_v3`, `sql.reading_check`; [`configs/experiments/v36.yaml`](configs/experiments/v36.yaml)). The v3.5 question
+  check re-read the question with patterns (digits only, plan names spelled exactly, any listed place anywhere in the
+  question taken as where the person lives, every amount taken as a Sum Insured) and refused 5 correct core-80
+  queries; it also caught 6 real mistakes. Now the model's query reply carries a `reading`: for every value it
+  uses to choose rows or columns, the column, the value and the question's own words for it. Code checks that the
+  words are in the question, that they mean the value (names matched with rapidfuzz against the names the tables
+  list, word for word; numbers from digits or number words with text2num; lakh and crore as units; months as
+  years), that the query uses exactly the values read and reads nothing the question does not state, and that the
+  tables print the value. It blocks only on evidence of a disagreement; words it cannot read (a number in another
+  language) become a note the answer shows. Rehearsed on a local copy of the tables (as migration 003 made them) with the model's own
+  first queries from the core-80 run: the 5 refused queries pass and the 6 mistakes are still caught. Misspellings
+  generated from the tables' own plan and place names (294) are matched to their name except one ('nrc' for NCR,
+  read as an unlisted place); no other place or plain word matched a listed name. Off by default: `v35.yaml` and
+  the published results are unchanged. `rapidfuzz` and `text2num` join the `db` extra.
+  - **Second version, after the first core-80 run of fix 3** (47/80 against fix 1's 46/80; the four questions it
+    was made for passed: a misspelt plan, an age range next to a tier number, a budget, an age in months). The run
+    showed four faults of the check itself, each fixed in code; the prompt `sql_v3` is unchanged, so the model's
+    first replies are the same.
+    1. Words read with a column of a table the query does not read were refused (the plan, or the Sum Insured read
+       with the premium table's column, for a deductible discount): 3 correct answers lost. Now any table's column
+       is accepted in the reading, and the Sum Insured and the plan read with any table's column choose the
+       discount column too (one policy has one Sum Insured).
+    2. A tier the question stated was put above the place it named: a question that gave a listed place the wrong
+       tier pushed a correct query to the wrong tier (a critical error). Now a place the policy lists decides its
+       tier: a query that reads that tier is accepted, with a note that the question's tier differs; a query that
+       reads the stated tier is sent back once with the policy's rule, and if kept, accepted with a note.
+    3. A place the policy does not list, read into the tier that lists its places by name, only got a note, and a
+       city not on the list was priced as Tier 1. Now the query is sent back once with the rule (every place not
+       listed is in the tier for all others); a reply that keeps the tier (a listed place under another name, or a
+       town inside a listed region) is accepted with the note as before.
+    4. The check ran after the query, so a query with no rows got only "no rows", and the check's message naming
+       the printed age row (an age printed with a mark, or covered by the last row '>=N*') never reached the model
+       (1 answer and 1 more SQL-step result lost). Now the check runs first; a value the query compares with a listed column that the tables
+       do not list is named with the printed value closest to it (also in the "no rows" message); a database error
+       found while the check refuses is added to the same message.
+    Also: the message "read every column it could mean" names the columns; a note is written for each place with
+    its own tier only (two contradictory notes before); no note on the Sum Insured when the query reads every
+    column. Replayed on the 88 SQL replies of the run (local copy of the tables, migration 003): of the first
+    replies, the one with a wrongly stated tier now passes, the one reading the wrong discount column is told the
+    right one, the two discount queries whose reading gave no Sum Insured are still sent back (now naming the
+    columns), the three with an unlisted age row get the printed row, and three that read an unlisted place as
+    Tier 1 are sent back once (two wrong, one an old name of a listed city).
+- **Not included: fix 2, the printed age also as numbers** (migration 004, PR #19, parked). Tested on core-80
+  after fix 1: the SQL step used the new `age_from` / `age_to` columns in 2 of 80 queries, the question they were
+  for (premiums after age 85) still failed, and in one answer the SQL step's alias `age_to AS max_age` led the answer
+  model to state a maximum renewal age the policy does not have. The stage's other changes were run-to-run
+  variation of the regenerated SQL replies (7 of 33 queries identical). Numbers for ages belong with query templates
+  written by code (correction C3 of the system review), not with model-written SQL; the migration was undone.
 
 ## Unreleased: v3.5, numeric tables as SQL (step 4 of the v3.5 plan)
 
