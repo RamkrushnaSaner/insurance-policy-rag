@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: v3.7, the policy calculator
+
+- **Grader: bold markers no longer hide a refusal** ([`evaluation/checks.py`](src/policy_rag/evaluation/checks.py),
+  `plain_md`). An answer such as "the premium is **not specified** in the provided policy text" was not read as a
+  refusal, because the bold markers broke the pattern; when it also quoted the figure, it passed. The refusal, hedge
+  and yes/no checks now read the answer without `**` and `__`; the fact, figure and must-not checks are unchanged.
+  Re-graded offline on the saved answers of the five v3.6 stages (no model calls; the re-grade with the old code
+  reproduces every stored verdict): one verdict changes, a refusal that had passed. Measurement only: no change to
+  the system. Used together with answer keys v1.2 (kept private with the test set), which make six items follow
+  their own written pass and critical rules.
+
 ## Unreleased: v3.6, system fixes from the core-80 review
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),
