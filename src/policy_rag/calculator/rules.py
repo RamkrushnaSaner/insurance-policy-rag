@@ -67,7 +67,8 @@ OPTIONAL_KEYS: Dict[str, Tuple[str, ...]] = {
 _META = ("section", "status", "quotes", "decided", "note", "conflict")
 
 # The conditions a discount can need (``when``; ``when_renewing``: to keep it on renewal): the question's details the
-# calculator can tell them from.
+# calculator can tell them from. The first condition of a discount is the one that names it (being a group employee
+# for an employee discount): when a question states it but not the others, the calculator says what else is needed.
 CONDITIONS: Dict[str, str] = {
     "online_purchase": "bought on the insurer's own website or app",
     "no_intermediary": "bought without an agent or other intermediary",

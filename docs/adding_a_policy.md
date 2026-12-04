@@ -125,5 +125,11 @@ It fails when a quote is not in the policy text, when a number or a name in a ru
 that column's printed heading, or when a table, column or printed cell does not exist. Fix every line it reports
 before the calculator uses the file.
 
+The calculator's engine ([`calculator/engine.py`](../src/policy_rag/calculator/engine.py)) reads only this file and
+the printed tables: a question's details in, a result block out, with no model call. A rule the file leaves out is a
+rule the calculator does not apply, and a rule marked `illustrated`, `not_stated` or `conflict` is always shown to the
+reader as such. List the conditions of a discount (`when`) with the one that names it first (being a group employee,
+for an employee discount): when a question states that one but not the others, the result says what else is needed.
+
 **The rule file quotes the policy, so it stays out of git**, like the chunk file: keep it under `data/` (ignored by
 git) or with your other private policy files.
