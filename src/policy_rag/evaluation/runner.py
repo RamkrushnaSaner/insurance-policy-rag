@@ -80,6 +80,8 @@ def sql_summary(st: dict) -> Optional[dict]:
     out = st.get("sql")
     if out is None:
         return None
+    if hasattr(out, "summary"):                       # the policy calculator (v3.7)
+        return {**out.summary(), "linked_added": [], "pinned": [], "in_context": bool(st.get("facts"))}
     secs = [a.get("seconds") for a in out.attempts if a.get("seconds") is not None]
     return {"status": out.status, "kinds": out.kinds, "similarity": out.similarity, "sql": out.sql, "tables": out.tables,
             "rows": len(out.rows), "derived": len(out.derived), "clarification": out.clarification, "reason": out.reason,
@@ -190,7 +192,7 @@ class Evaluation:
     def _table_text(self) -> str:
         """Every printed table row, when the table route or the SQL step is on (the tables are then part of what can
         be answered)."""
-        if not (self.cfg.tables.enabled or self.cfg.sql.enabled):
+        if not (self.cfg.tables.enabled or self.cfg.sql.enabled or self.cfg.calculator.enabled):
             return ""
         tables = getattr(self.system, "tables", None) if self.system is not None else None
         try:
@@ -474,7 +476,13 @@ class Evaluation:
                 out["tables"] = {"doc_id": tables.data.doc, "version_id": tables.cat["version_id"],
                                  "version_label": tables.cat["version_label"]}
             sql = getattr(self.system, "sql", None)
-            if sql is not None:                       # the SQL step's settings and the card it read
+            if sql is not None and cfg.calculator.enabled:     # the calculator's settings and the rule file it read
+                import hashlib
+                out["calculator"] = {"template": cfg.calculator.template, "rules_sha256": sql.rules.sha256,
+                                     "rules": sql.rules.summary(), "max_listed": cfg.calculator.max_listed,
+                                     "card_sha256": hashlib.sha256(sql.card_text.encode()).hexdigest(),
+                                     "on_unsupported_figures": cfg.calculator.on_unsupported_figures}
+            elif sql is not None:                     # the SQL step's settings and the card it read
                 import hashlib
                 out["sql"] = {"template": cfg.sql.template, "gate_similarity": cfg.sql.gate_similarity,
                               "card_sha256": hashlib.sha256(sql.card_text.encode()).hexdigest(),

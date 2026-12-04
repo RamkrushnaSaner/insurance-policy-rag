@@ -102,6 +102,7 @@ class Result:
     figures: Tuple[Decimal, ...] = ()              # every figure the block states
     ask: str = ""                                  # what to ask the person (status ask)
     problems: Tuple[Tuple[str, str], ...] = ()     # (key, message) to send back to the model once (status send_back)
+    notes: Tuple[str, ...] = ()                    # readings kept after being sent back: shown with the answer
 
 
 @dataclass
@@ -120,6 +121,7 @@ class _Block:
         self.corrections: List[str] = []
         self.conflicts: List[str] = []
         self.conditions: List[str] = []
+        self.notes: List[str] = []
 
     def money(self, x) -> str:
         x = _round(Decimal(x))
@@ -176,7 +178,7 @@ class Calculator:
         if asked:
             return Result("ask", ask=asked)
         text = b.text()
-        return Result("answer", block=text, figures=tuple(sorted(figures_in(text))))
+        return Result("answer", block=text, figures=tuple(sorted(figures_in(text))), notes=tuple(b.notes))
 
     def _details_line(self, d: Details, b: _Block):
         w = d.words
@@ -240,8 +242,11 @@ class Calculator:
                             f"for a listed place, keep Tier {read} and give that place's name.")))
                         continue
                     tier = read
-                    b.lines.append(f"Tier: Tier {read} is used for {p.name}, which the policy does not list by name "
-                                   f"({src(sec)}); this assumes {p.name} is part of a place it lists.")
+                    assumed = (f"Tier {read} is used for {p.name}, which the policy does not list by name "
+                               f"({src(sec)}); this assumes {p.name} is part of a place it lists.")
+                    b.lines.append(f"Tier: {assumed}")
+                    b.notes.append(f"Tier {read} premiums were used for {p.name}, which the policy does not list by "
+                                   f"name: this assumes {p.name} is part of a place it lists in Tier {read}.")
                 else:
                     tier = rest
                     b.lines.append(f"Tier: {p.name} is not one of the places the policy lists in Tier "

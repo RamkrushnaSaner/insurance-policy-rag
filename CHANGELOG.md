@@ -36,6 +36,20 @@
   including both premium illustrations of Section 15 to the rupee. Nothing calls the engine yet: no change to the
   system.
 
+- **The calculator in the pipeline** ([`calc_step.py`](src/policy_rag/calc_step.py),
+  [`configs/experiments/v37.yaml`](configs/experiments/v37.yaml)). Step 4 of the calculator: under v37.yaml it takes
+  the SQL step's place and keeps its exits. Every question gets one extraction call (prompt `calc_v1`): the model
+  says what the question asks (a premium, a discount, a check-up limit, a benefit of a plan, eligibility, or
+  `text_only`) and copies the details it states, each with the question's own words; it writes no SQL and no
+  figure. Code checks that reading as the v3.6 reading check does (the words are the question's, a plan or a listed
+  place is the one the words name, the numbers are the ones the words state) and sends a reply back with every
+  problem found; a listed place read from other words, or an unlisted place read into Tier 1, is sent back once and
+  accepted with a note when kept. The engine's result block is the first context passage and carries its own
+  instruction to explain and not recompute, so the answer prompt is unchanged and cached answers to policy-text
+  questions are reused. An answer with a figure that is in neither the block nor the question is replaced by the
+  block written out plainly. At start-up the rule file is checked against the policy's words in the database. The
+  printed tables are read with the app login (no SQL login needed). v36.yaml is unchanged.
+
 ## Unreleased: v3.6, system fixes from the core-80 review
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),
