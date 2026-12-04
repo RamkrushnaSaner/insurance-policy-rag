@@ -96,3 +96,34 @@ Guidelines from building the published set:
   `table_checker` empty, or write one in `evaluation/table_checks/`.
 
 Then point the config at it (`evaluation.testset`) and run `policy-rag evaluate --name first --splits dev`.
+
+## 4. A rule file (for the policy calculator, v3.7)
+
+The calculator (in progress) applies a policy's pricing and benefit rules in code: which tier a city is in, which
+printed age row and Sum Insured column apply, which discounts apply and how they combine, what each plan covers.
+The printed tables stay in the database (migration 003); the rules that say how to read them go in a **rule file**,
+one YAML file per policy. Its format and the rules the calculator knows are described at the top of
+[`calculator/rules.py`](../src/policy_rag/calculator/rules.py), and
+[`tests/test_calculator_rules.py`](../tests/test_calculator_rules.py) has a complete example for an invented policy.
+
+Each rule gives its section, a status, and the policy's own words:
+
+- `stated`: the policy states the rule. `illustrated`: it is shown only in the policy's worked examples.
+  `not_stated`: the policy does not say, and `decided` records the decision taken. `conflict`: two parts of the
+  policy disagree, and both are shown to the reader.
+- `quotes` are the policy's sentences, exactly as ingested. A printed table's title, caption, footnote and the
+  sentence that introduces it count as the policy's words too.
+
+Then check it against the policy in the database (the app login in `DATABASE_URL`):
+
+```bash
+policy-rag check-rules data/my_policy_rules.yaml
+```
+
+It fails when a quote is not in the policy text, when a number or a name in a rule is not in that rule's quotes
+(so `7.5` typed as `75`, or a city added to a tier, is caught), when a value mapped to a printed column is not in
+that column's printed heading, or when a table, column or printed cell does not exist. Fix every line it reports
+before the calculator uses the file.
+
+**The rule file quotes the policy, so it stays out of git**, like the chunk file: keep it under `data/` (ignored by
+git) or with your other private policy files.
