@@ -281,3 +281,134 @@ def test_the_step_checks_the_reading_and_retries_with_the_reason():
     assert out.status == "answered" and len(out.attempts) == 2, out.attempts
     assert "does not write them" in out.attempts[0]["problem"] and out.attempts[1]["reading"] == good["reading"]
     assert '"reading"' in step.answerer.prompts[0] and "copy the words of the QUESTION" in step.answerer.prompts[0]
+
+
+# ---------------------------------------------------------------------------------------------------- v3.6 fix 3, second
+# version: patterns from the first full run of the reading check (core-80), written with the invented card
+def test_the_plan_and_the_sum_insured_may_be_read_with_another_tables_column(rc, val):
+    """One policy has one Sum Insured and one plan: words read with the premium table's column (or the plan column)
+    also choose the discount table's column."""
+    q = "Zenith Care Plus with an 8 lakh Sum Insured and a Rs 50,000 deductible: what discount do we get?"
+    sql = "SELECT pct_care_over_4l FROM deductible_discount_table WHERE deductible_inr = 50000"
+    reading = [R("deductible_inr", 50000, "Rs 50,000 deductible"), R("plan", "Zenith Care Plus", "Zenith Care Plus"),
+               R("si_800000", 800000, "8 lakh")]
+    assert run(rc, val, q, sql, reading) == []
+    with pytest.raises(SqlProblem, match="Base SI <= 4 lakhs.*words read give 8 lakh"):
+        run(rc, val, q, sql.replace("over", "upto"), reading)
+    with pytest.raises(SqlProblem, match=r"no words of the question for the Sum Insured.*\(pct_care_over_4l; "
+                                         r"not pct_care_upto_4l\)"):                  # the columns are named
+        run(rc, val, q, sql, reading[:2])
+    with pytest.raises(SqlProblem, match="'sum_insured', which no table has"):
+        run(rc, val, q, sql, reading[:2] + [R("sum_insured", 800000, "8 lakh")])
+
+
+def test_every_column_read_needs_no_note(rc, val):
+    q = "Which plan gets the smallest discount for a Rs 50,000 deductible?"
+    sql = ("SELECT pct_care_upto_4l, pct_care_over_4l, pct_global FROM deductible_discount_table "
+           "WHERE deductible_inr = 50000")
+    reading = [R("deductible_inr", 50000, "Rs 50,000 deductible")] + [
+        R(c, None, "smallest discount") for c in ("pct_care_upto_4l", "pct_care_over_4l", "pct_global")]
+    assert run(rc, val, q, sql, reading) == []
+
+
+def test_a_listed_place_decides_over_a_tier_the_question_states(rc, val):
+    q = "Avalon is a Tier 2 place, so what would Zenith Care with 4 lakh cover cost me at age 9?"
+    base = [R("plan", "Zenith Care", "Zenith Care"), R("age", "9", "age 9"), R("si_400000", 400000, "4 lakh")]
+    stated = base + [R("tier", 2, "Tier 2 place")]
+    assert run(rc, val, q, P.format(t=1, a="9"), stated) == [
+        "The question states Tier 2, but the policy lists Avalon (Tier 1), so Tier 1 premiums were used."]
+    with pytest.raises(SqlProblem, match=r"names Avalon \(Tier 1\).*read Tier 1") as e:   # the stated tier: sent back
+        run(rc, val, q, P.format(t=2, a="9"), stated)
+    kept = rc.check_reading(q, val.check(P.format(t=2, a="9")), parse_reading(stated), {e.value.key})
+    assert kept == ["The question states Tier 2, although the policy lists Avalon (Tier 1); Tier 2 premiums were "
+                    "used, as the question states."]                                 # kept once more: accepted
+    with pytest.raises(SqlProblem, match="state Tier 2, but the query reads Tier 1"):  # no listed place named
+        run(rc, val, "Zenith Care in a Tier 2 place, age 9, 4 lakh cover?", P.format(t=1, a="9"), stated)
+
+
+def test_a_place_not_listed_read_into_a_listed_tier_is_sent_back_once(rc, val):
+    q = "What is Zenith Care for a 9-year-old in Delta Village with 4 lakh cover?"
+    reading = [R("plan", "Zenith Care", "Zenith Care"), R("age", "9", "9-year-old"), R("tier", 1, "Delta Village"),
+               R("si_400000", 400000, "4 lakh")]
+    with pytest.raises(SqlProblem, match=r"not one of the places the policy lists for Tier 1 .*every place it does "
+                                         r"not list in Tier 2 \(Rest of Country\): read Tier 2\. If 'Delta Village' is "
+                                         r"one of the listed places under another name.*same query") as e:
+        run(rc, val, q, P.format(t=1, a="9"), reading)
+    assert e.value.key == "unlisted-tier:1"
+    kept = rc.check_reading(q, val.check(P.format(t=1, a="9")), parse_reading(reading), {e.value.key})
+    assert kept == ["Tier 1 premiums were used for Delta Village, which the policy does not list by name: this assumes "
+                    "it lies in one of the places of Tier 1 (" + T1 + ")."]
+    assert run(rc, val, q, P.format(t=2, a="9"), reading[:2] + [R("tier", 2, "Delta Village")] + reading[3:]) == [
+        "Delta Village is not one of the places the policy lists for Tier 1, so Tier 2 (Rest of Country) premiums "
+        "were used."]
+    with pytest.raises(SqlProblem, match="gives Tier 2 for 'Delta Village', but the query reads Tier 1"):
+        run(rc, val, q, P.format(t=1, a="9"), reading[:2] + [R("tier", 2, "Delta Village")] + reading[3:])
+
+
+def test_each_place_gets_the_note_of_its_own_tier(rc, val):
+    q = "I'm 9 and live in Delta Village. How much less is Zenith Care with 4 lakh cover here than in Avalon?"
+    sql = "SELECT tier, si_400000 FROM premium_table WHERE plan = 'Zenith Care' AND age = '9' AND tier IN (1, 2)"
+    reading = [R("plan", "Zenith Care", "Zenith Care"), R("age", "9", "I'm 9"), R("tier", 2, "Delta Village"),
+               R("si_400000", 400000, "4 lakh")]
+    assert run(rc, val, q, sql, reading) == [
+        "Delta Village is not one of the places the policy lists for Tier 1, so Tier 2 (Rest of Country) premiums "
+        "were used."]
+
+
+def test_a_value_the_tables_do_not_list_is_named_with_the_printed_one(rc, val):
+    q = "My father is 13 and renews Zenith Care in Avalon with 4 lakh cover. What is the premium?"
+    reading = [R("plan", "Zenith Care", "Zenith Care"), R("age", "13", "13"), R("tier", 1, "Avalon"),
+               R("si_400000", 400000, "4 lakh")]
+    with pytest.raises(SqlProblem, match=r"reads age = '13'.*the printed row is '13\*'$"):    # said once, not twice
+        run(rc, val, q, P.format(t=1, a="13"), reading)
+    assert rc.unlisted_values(val.check(P.format(t=1, a="20"))) == (
+        "age = '20' is not a value the premium table lists (the row printed for age 20 is '>=14*')")
+    with pytest.raises(SqlProblem, match=r"no words of the question for the age.*Also, age = '13' is not a value the "
+                                         r"premium table lists \(the row printed for age 13 is '13\*'\)"):
+        run(rc, val, q, P.format(t=1, a="13"), [reading[0]] + reading[2:])
+
+
+class RefusingDb(FakeDb):
+    """The database refuses a query that reads a column the table does not have."""
+
+    def query(self, sql, params=None):
+        if "bogus" in sql:
+            e = Exception('column "bogus" does not exist')
+            e.sqlstate = "42703"
+            raise e
+        return super().query(sql, params)
+
+
+def test_the_step_checks_the_reading_before_the_query_and_accepts_a_place_kept_once_more():
+    q = "What is the Zenith Care premium for a 9-year-old in Delta Village with 4 lakh cover?"
+    reply = {"action": "query", "sql": P.format(t=1, a="9"),
+             "reading": [R("plan", "Zenith Care", "Zenith Care"), R("age", "9", "9-year-old"),
+                         R("tier", 1, "Delta Village"), R("si_400000", 400000, "4 lakh")]}
+    db = FakeDb((["si_400000"], [(5900,)]))
+    step = SqlStep(SqlConfig(enabled=True, template="sql_v3", reading_check=True), ScriptedAnswerer([reply, reply]),
+                   db=db, card=SchemaCard(card().tables))
+    out = step.run(q)
+    assert out.status == "answered" and len(out.attempts) == 2
+    assert "reply again with the same query" in out.attempts[0]["problem"]
+    assert "rows" not in out.attempts[0]              # checked first: its rows were never used
+    assert out.notes and out.notes[0].startswith("Tier 1 premiums were used for Delta Village")
+
+
+def test_the_step_shows_the_values_not_listed_and_the_databases_refusal():
+    q = "What is the Zenith Care premium for a 9-year-old in Delta Village with 4 lakh cover?"
+    reading = [R("plan", "Zenith Care", "Zenith Care"), R("age", "9", "9-year-old"), R("tier", 2, "Delta Village"),
+               R("si_400000", 400000, "4 lakh")]
+    no_rows = {"action": "query", "reading": reading,
+               "sql": P.format(t=2, a="9") + " AND tier_cities = 'Rest of country'"}
+    step = SqlStep(SqlConfig(enabled=True, template="sql_v3", reading_check=True, max_retries=0),
+                   ScriptedAnswerer([no_rows]), db=FakeDb((["si_400000"], [])), card=SchemaCard(card().tables))
+    out = step.run(q)
+    assert out.status == "no_rows" and out.reason.endswith(
+        "Not listed: tier_cities = 'Rest of country' is not a value the premium table lists (listed: 'Rest of Country')")
+    bogus = {"action": "query", "reading": reading[:1] + reading[2:], "sql": P.format(t=2, a="9") + " AND bogus = 1"}
+    step = SqlStep(SqlConfig(enabled=True, template="sql_v3", reading_check=True, max_retries=0),
+                   ScriptedAnswerer([bogus]), db=RefusingDb((["si_400000"], [(5900,)])),
+                   card=SchemaCard(card().tables))
+    out = step.run(q)
+    assert out.status == "failed" and "no words of the question for the age" in out.reason
+    assert out.reason.endswith('Also, the database refused the query: column "bogus" does not exist')

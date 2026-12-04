@@ -24,6 +24,16 @@ Code checks only that reading, with the tables' own values (nothing written for 
 A check blocks a query only on evidence that the reading and the question, or the reading and the query, disagree.
 When code cannot read the words (e.g. a number written in another language), it does not refuse: it records the
 assumption as a note, and the answer shows it.
+
+Two readings rest on the model's knowledge of places, which code does not have: a place the policy does not list,
+read into a tier that lists its places by name ("Tier 1: A, B, C"), and a tier the question states, read although
+the question names a place the policy lists in another tier (the place decides). These are sent back once with the
+policy's rule (``_soft_problem``); a reply that keeps the same reading is accepted, and a note in the answer states
+it. A query that reads the listed place's tier while the question states another is accepted with a note.
+
+The check runs before the query does, so its message is the one the model sees. The values a query compares with a
+listed column are also checked against the listed values (``unlisted_values``): a value not listed is named, with
+the printed value closest to it (an age written '15*' where the table prints '>=14*' for every age from 14).
 """
 from __future__ import annotations
 
@@ -161,6 +171,14 @@ def names_value(words: str, names: Dict[str, Sequence[str]]) -> Tuple[str, Optio
     return "named", name, [name]
 
 
+def _soft_problem(message: str, key: str):
+    """A ``SqlProblem`` sent back once: ``key`` names the reading it questions, so a reply that keeps it is accepted."""
+    from .sql_step import SqlProblem
+    e = SqlProblem(message)
+    e.key = key
+    return e
+
+
 def parse_reading(raw) -> List[dict]:
     """The reading as a list of {column, value, words}; anything else is a reply the model must correct."""
     from .sql_step import SqlProblem
@@ -182,33 +200,92 @@ class ReadingCheck(QuestionCheck):
     """Checks the model's reading against the question and the query (module docstring). Uses the table facts of
     ``QuestionCheck`` (listed values, printed age rows, column headings, the places of each tier)."""
 
-    def check_reading(self, question: str, checked, reading: Sequence[dict]) -> List[str]:
+    def __init__(self, card, db=None):
+        super().__init__(card, db)
+        # every column of every table (a reading may give words for a column of a table the query does not read:
+        # the plan, or the Sum Insured, of a deductible discount) and the values each listed column holds
+        self.columns: Dict[str, Dict[str, Optional[list]]] = {
+            name: {c["name"]: c.get("values") for c in t["columns"]} for name, t in card.tables.items()}
+        self.sum_insured_columns = {c for f in self.tables.values() for c, v in f.values.items() if v.by_amount}
+
+    def check_reading(self, question: str, checked, reading: Sequence[dict], insisted: Iterable[str] = ()) -> List[str]:
         """Notes for the answer (assumptions code could not check). Raises SqlProblem when the reading disagrees with
-        the question or the query, NotInTables when it asks for a value the tables do not print."""
+        the question or the query, NotInTables when it asks for a value the tables do not print. ``insisted``: the
+        keys of readings already sent back once in this run (``_soft_problem``); kept again, they become notes."""
+        from .sql_step import SqlProblem
+        try:
+            return self._check(question, checked, reading, set(insisted))
+        except SqlProblem as e:
+            # values the message does not already correct (with the printed value it names)
+            more = [text for text, closest in self._unlisted(checked)
+                    if not closest or not all(f"'{c}'" in str(e) for c in closest)]
+            if more:
+                e.args = (f"{str(e).rstrip('.')}. Also, " + "; ".join(more),)
+            raise
+
+    def _check(self, question: str, checked, reading: Sequence[dict], insisted: Set[str]) -> List[str]:
         from .sql_step import SqlProblem
         notes: List[str] = []
         q_plain = plain(question)
         tables = [self.tables[t] for t in checked.tables if t in self.tables]
-        known = {c for f in tables for c in set(f.choices) | set(f.ages) | set(f.row_amounts) | set(f.values)}
-        known |= {"tier", "tier_cities", "age_from", "age_to"}   # age_from / age_to: only if the tables print ages
-        #                                                     as numbers (not at migration 003; see CHANGELOG, fix 2)
+        known = {c for cols in self.columns.values() for c in cols} | {"tier", "tier_cities"}
         by_col: Dict[str, List[dict]] = {}
         for item in reading:
             col = item["column"]
             if col not in known:
-                raise SqlProblem(f'the reading names the column {col!r}, which the tables read do not have')
+                raise SqlProblem(f"the reading names the column {col!r}, which no table has: give the column of the "
+                                 "tables the value is used for")
             if not self._quoted(item["words"], q_plain):
                 raise SqlProblem(f"the reading gives the words {item['words']!r} for {col}, but the question does not "
-                                 "write them: copy the question's own words (spelling as written)")
+                                 "write them: copy the question's own words (spelling as written); if the question "
+                                 f"does not state the {col.replace('_', ' ')}, do not choose it: read every value it "
+                                 "could have, or reply ask")
             by_col.setdefault("age" if col in ("age_from", "age_to") else
                               "tier" if col == "tier_cities" else col, []).append(item)
+        soft: List[Tuple[str, str, str]] = []                  # (key, message, note): sent back once, then a note
         for f in tables:
             notes += self._plans_and_choices(f, checked, by_col)
             notes += self._ages(f, checked, by_col)
-            notes += self._tiers_read(f, checked, by_col)
+            notes += self._tiers_read(f, checked, by_col, question, soft)
             self._row_amounts(f, checked, by_col)
             notes += self._value_columns_read(f, checked, by_col)
+        for key, message, note in soft:
+            if key not in insisted:
+                raise _soft_problem(message, key)
+            notes.append(note)
         return list(dict.fromkeys(notes))
+
+    # ------------------------------------------------------------------ values a query compares with listed columns
+    def unlisted_values(self, checked) -> str:
+        """The values the query compares (= or IN) with a column whose values the tables list, that it does not list:
+        each with the printed value closest to it ('' when every value is listed). Shown with a refused query, so the
+        model can correct the value; nothing is chosen for it."""
+        return "; ".join(text for text, _ in self._unlisted(checked))
+
+    def _unlisted(self, checked) -> List[Tuple[str, List[str]]]:
+        fuzz = _fuzz()
+        out: List[Tuple[str, List[str]]] = []
+        for t in checked.tables:
+            for col, values in self.columns.get(t, {}).items():
+                if not values:
+                    continue
+                listed = [str(v) for v in values]
+                for op, v in checked.filters.get(col, []):
+                    if op != "=" or str(v) in listed:
+                        continue
+                    if col in self.tables[t].ages:
+                        n = re.search(r"\d+", str(v))
+                        row = age_row(listed, int(n.group(0))) if n else None
+                        closest = [row] if row else []
+                        hint = f"the row printed for age {n.group(0)} is '{row}'" if row else ""
+                    else:
+                        closest = [x for x in listed if fuzz.ratio(plain(x), plain(v)) >= NAME_FLOOR] or \
+                                  (listed if len(listed) <= 8 else [])
+                        hint = "listed: " + ", ".join(f"'{x}'" for x in closest) if closest else ""
+                    text = f"{col} = '{v}' is not a value the {self.tables[t].words} lists" + (f" ({hint})" if hint else "")
+                    if all(text != o[0] for o in out):
+                        out.append((text, closest))
+        return out
 
     # ------------------------------------------------------------------ 1. the words are the question's
     @staticmethod
@@ -309,7 +386,10 @@ class ReadingCheck(QuestionCheck):
         return notes
 
     # ------------------------------------------------------------------ places and tiers
-    def _tiers_read(self, f: TableFacts, checked, by_col) -> List[str]:
+    def _tiers_read(self, f: TableFacts, checked, by_col, question: str, soft: list) -> List[str]:
+        """The tier the query reads, against the words read for it: a place the policy lists decides its tier (also
+        over a tier the question states); a place it does not list is in the tier for all other places, unless
+        the model, told the rule once, keeps another tier (``soft``); a stated tier must be read."""
         from .sql_step import SqlProblem
         if not f.tier_text:
             return []
@@ -322,32 +402,62 @@ class ReadingCheck(QuestionCheck):
                              "it (the place or the tier): add them to \"reading\"; if the question does not state the "
                              "place, read every tier or reply ask")
         places = {p: [p] for p in f.places}
+        listed_tiers = sorted(set(f.places.values()))
+        in_question = {p: f.places[p] for p in self.listed_places(f, question)}
+        tiers = lambda ts: ", ".join(f"Tier {t}" for t in sorted(ts))
         notes = []
         for item in items:
-            status, place, close = names_value(item["words"], places) if places else ("none", None, [])
-            stated = {n for n in numbers_read(item["words"]) if n in f.tier_text} \
-                if re.search(r"\btier\b", plain(item["words"])) else set()
+            words = item["words"]
+            status, place, close = names_value(words, places) if places else ("none", None, [])
+            stated = {n for n in numbers_read(words) if n in f.tier_text} \
+                if re.search(r"\btier\b", plain(words)) else set()
+            value = item.get("value")
+            value = int(value) if str(value).strip().lstrip("-").isdigit() and int(value) in f.tier_text else None
             if status == "named":
                 if f.places[place] not in chosen:
-                    raise SqlProblem(f"the words {item['words']!r} name {place} (Tier {f.places[place]}), but the query "
-                                     f"reads Tier {', '.join(map(str, sorted(chosen)))}")
+                    raise SqlProblem(f"the words {words!r} name {place} (Tier {f.places[place]}), but the query "
+                                     f"reads {tiers(chosen)}")
             elif stated:
-                if not stated & chosen:
-                    raise SqlProblem(f"the words {item['words']!r} state Tier {', '.join(map(str, sorted(stated)))}, but "
-                                     f"the query reads Tier {', '.join(map(str, sorted(chosen)))}")
+                others = {p: t for p, t in in_question.items() if t not in stated}
+                if others and not any(t in stated for t in in_question.values()):
+                    # the question states a tier and names a listed place of another tier: the policy's list decides
+                    place_tiers = set(others.values())
+                    named = ", ".join(f"{p} (Tier {t})" for p, t in others.items())
+                    if chosen & place_tiers and not chosen & stated:
+                        notes.append(f"The question states {tiers(stated)}, but the policy lists {named}, so "
+                                     f"{tiers(chosen & place_tiers)} premiums were used.")
+                    elif chosen & stated and not chosen & place_tiers:
+                        soft.append((f"stated-tier:{sorted(stated)}",
+                                     f"the query reads {tiers(chosen)}, as the question states, but the question names "
+                                     f"{named}, and the policy's list of places decides the tier: read "
+                                     f"{tiers(place_tiers)} (the answer will say the question's tier differs). If the "
+                                     f"question asks about {tiers(stated)} itself, reply again with the same query",
+                                     f"The question states {tiers(stated)}, although the policy lists {named}; "
+                                     f"{tiers(chosen)} premiums were used, as the question states."))
+                elif not stated & chosen:
+                    raise SqlProblem(f"the words {words!r} state {tiers(stated)}, but the query reads {tiers(chosen)}")
             elif status == "ambiguous":
-                raise SqlProblem(f"the words {item['words']!r} fit several listed places (" + ", ".join(close)
+                raise SqlProblem(f"the words {words!r} fit several listed places (" + ", ".join(close)
                                  + "): give the words that name where the person lives")
             else:
-                for t in sorted(chosen):
-                    if t == f.catch_all:
-                        notes.append(f"{item['words']} is not one of the places the policy lists for "
-                                     + ", ".join(f"Tier {x}" for x in sorted(set(f.places.values())))
-                                     + f", so Tier {t} ({f.tier_text.get(t, '')}) premiums were used.")
-                    else:
-                        notes.append(f"Tier {t} premiums were used for {item['words']}, which the policy does not list "
-                                     f"by name: this assumes it lies in one of the places of Tier {t} "
-                                     f"({f.tier_text.get(t, '')}).")
+                # a place the policy does not list: the tier the reading gives it, else the catch-all tier
+                if value is not None and value not in chosen:
+                    raise SqlProblem(f"the reading gives Tier {value} for {words!r}, but the query reads {tiers(chosen)}")
+                t = value if value is not None else f.catch_all if f.catch_all in chosen else min(chosen)
+                if t == f.catch_all:
+                    notes.append(f"{words} is not one of the places the policy lists for {tiers(listed_tiers)}, so "
+                                 f"Tier {t} ({f.tier_text.get(t, '')}) premiums were used.")
+                else:
+                    rule = (f" The policy puts every place it does not list in Tier {f.catch_all} "
+                            f"({f.tier_text.get(f.catch_all, '')}): read Tier {f.catch_all}." if f.catch_all is not None
+                            else " Read the tier whose places include it, or reply ask.")
+                    soft.append((f"unlisted-tier:{t}",
+                                 f"the query reads Tier {t} for {words!r}, which is not one of the places the policy "
+                                 f"lists for Tier {t} ({f.tier_text.get(t, '')}).{rule} If {words!r} is one of the "
+                                 "listed places under another name, or lies within one of them, reply again with the "
+                                 "same query",
+                                 f"Tier {t} premiums were used for {words}, which the policy does not list by name: "
+                                 f"this assumes it lies in one of the places of Tier {t} ({f.tier_text.get(t, '')})."))
         return notes
 
     @staticmethod
@@ -383,7 +493,10 @@ class ReadingCheck(QuestionCheck):
             return []
         all_plans = list(dict.fromkeys([p for c in f.values.values() for p in c.plans] + list(self.plans)))
         forms = self._name_forms(all_plans, "plan")
-        items = [i for c in read for i in by_col.get(c, [])] + by_col.get("plan", [])
+        # the words read for these columns, for the plan, and for the Sum Insured of any table: one policy has one
+        # Sum Insured, whichever table's column the reading gives it with (a premium's or a discount's)
+        items = [i for c in sorted(read | self.sum_insured_columns) for i in by_col.get(c, [])] + by_col.get("plan", [])
+        items = list({id(i): i for i in items}.values())
         amounts: List[int] = []
         named_plans: Set[str] = set()
         unread = []
@@ -420,9 +533,11 @@ class ReadingCheck(QuestionCheck):
         if (open_amount or open_plan) and read < meant:
             what = "the Sum Insured" if open_amount else "the plan"
             raise SqlProblem(f"the reading gives no words of the question for {what}, but the query reads only some of "
-                             f"the {f.words}'s columns (choosing {'an amount' if open_amount else 'a plan'}): if the "
-                             "question states it, add its words to \"reading\" with the column; if not, read every "
-                             "column it could mean, or reply ask")
+                             f"the {f.words}'s columns it could mean ({', '.join(sorted(read))}; not "
+                             f"{', '.join(sorted(meant - read))}): if the question states {what}, add its words to "
+                             "\"reading\" with the column read; if not, read every column it could mean, or reply ask")
+        if not read < meant:
+            return []                       # every column it could mean is read: the words chose none of them
         return [f"The Sum Insured was read from {i['words']!r} for the column '{f.values[i['column']].heading}' (not "
                 "checked by code)." for i in unread]
 

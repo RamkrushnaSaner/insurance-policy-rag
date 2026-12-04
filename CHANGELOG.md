@@ -26,6 +26,34 @@
   generated from the tables' own plan and place names (294) are matched to their name except one ('nrc' for NCR,
   read as an unlisted place); no other place or plain word matched a listed name. Off by default: `v35.yaml` and
   the published results are unchanged. `rapidfuzz` and `text2num` join the `db` extra.
+  - **Second version, after the first core-80 run of fix 3** (47/80 against fix 1's 46/80; the four questions it
+    was made for passed: a misspelt plan, an age range next to a tier number, a budget, an age in months). The run
+    showed four faults of the check itself, each fixed in code; the prompt `sql_v3` is unchanged, so the model's
+    first replies are the same.
+    1. Words read with a column of a table the query does not read were refused (the plan, or the Sum Insured read
+       with the premium table's column, for a deductible discount): 3 correct answers lost. Now any table's column
+       is accepted in the reading, and the Sum Insured and the plan read with any table's column choose the
+       discount column too (one policy has one Sum Insured).
+    2. A tier the question stated was put above the place it named: a question that gave a listed place the wrong
+       tier pushed a correct query to the wrong tier (a critical error). Now a place the policy lists decides its
+       tier: a query that reads that tier is accepted, with a note that the question's tier differs; a query that
+       reads the stated tier is sent back once with the policy's rule, and if kept, accepted with a note.
+    3. A place the policy does not list, read into the tier that lists its places by name, only got a note, and a
+       city not on the list was priced as Tier 1. Now the query is sent back once with the rule (every place not
+       listed is in the tier for all others); a reply that keeps the tier (a listed place under another name, or a
+       town inside a listed region) is accepted with the note as before.
+    4. The check ran after the query, so a query with no rows got only "no rows", and the check's message naming
+       the printed age row (an age printed with a mark, or covered by the last row '>=N*') never reached the model
+       (1 answer and 1 more SQL-step result lost). Now the check runs first; a value the query compares with a listed column that the tables
+       do not list is named with the printed value closest to it (also in the "no rows" message); a database error
+       found while the check refuses is added to the same message.
+    Also: the message "read every column it could mean" names the columns; a note is written for each place with
+    its own tier only (two contradictory notes before); no note on the Sum Insured when the query reads every
+    column. Replayed on the 88 SQL replies of the run (local copy of the tables, migration 003): of the first
+    replies, the one with a wrongly stated tier now passes, the one reading the wrong discount column is told the
+    right one, the two discount queries whose reading gave no Sum Insured are still sent back (now naming the
+    columns), the three with an unlisted age row get the printed row, and three that read an unlisted place as
+    Tier 1 are sent back once (two wrong, one an old name of a listed city).
 - **Not included: fix 2, the printed age also as numbers** (migration 004, PR #19, parked). Tested on core-80
   after fix 1: the SQL step used the new `age_from` / `age_to` columns in 2 of 80 queries, the question they were
   for (premiums after age 85) still failed, and in one answer the SQL step's alias `age_to AS max_age` led the answer

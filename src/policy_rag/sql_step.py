@@ -924,6 +924,7 @@ class SqlStep:
             return out
         failed: List[Tuple[str, str]] = []
         last: Optional[SqlProblem] = None
+        insisted: set = set()           # readings the reading check sent back once (kept again: accepted, with a note)
         for n in range(1 + self.cfg.max_retries):
             prompt = build_sql_prompt(question, self.card_text, self.cfg.max_rows, self.cfg.template, failed)
             rec = self.answerer.answer(prompt, label="sql", max_new_tokens=self.cfg.max_new_tokens)
@@ -941,26 +942,34 @@ class SqlStep:
                     return out
                 checked = self.validator.check(action["sql"])
                 att["sql"] = checked.sql
+                notes = []
+                if self.reading_check is not None:
+                    # v3.6: checked before the query runs, so its message (with the printed value closest to a value
+                    # the query writes wrongly) is the one the model sees, not only "no rows"
+                    from .sql_reading import parse_reading
+                    reading = parse_reading(action.get("reading"))
+                    att["reading"] = reading
+                    try:
+                        notes = self.reading_check.check_reading(question, checked, reading, insisted)
+                    except (SqlProblem, NotInTables) as e:
+                        att["question_check"] = str(e)                     # recorded: what the check refused
+                        if getattr(e, "key", None):
+                            insisted.add(e.key)
+                        refused = self._refused_by_database(checked.sql) if isinstance(e, SqlProblem) else ""
+                        if refused:                                        # one reply: every problem found
+                            e.args = (f"{str(e).rstrip('.')}. Also, {refused}",)
+                        raise
                 columns, rows = self.runner.run(checked.sql)
                 att["rows"] = len(rows)
                 if len(rows) > self.cfg.max_rows:
                     raise SqlProblem(f"the query returns more than {self.cfg.max_rows} rows: choose the rows the "
                                      "question asks about, or ask for the missing detail")
                 if not rows:
+                    unlisted = self.reading_check.unlisted_values(checked) if self.reading_check is not None else ""
                     raise SqlProblem("the query ran but returned no rows. If a value in the query is not written "
                                      "exactly as listed, correct it; if the tables hold no such row, reply "
-                                     "not_in_tables", no_rows=True)
-                notes = []
-                if self.reading_check is not None:
-                    from .sql_reading import parse_reading
-                    reading = parse_reading(action.get("reading"))
-                    att["reading"] = reading
-                    try:
-                        notes = self.reading_check.check_reading(question, checked, reading)
-                    except (SqlProblem, NotInTables) as e:
-                        att["question_check"] = str(e)                     # recorded: what the check refused
-                        raise
-                elif self.question_check is not None:
+                                     "not_in_tables" + (f". Not listed: {unlisted}" if unlisted else ""), no_rows=True)
+                if self.question_check is not None:                       # v3.5: after the query runs, as before
                     try:
                         notes = self.question_check.check(question, checked)
                     except (SqlProblem, NotInTables) as e:
@@ -995,6 +1004,17 @@ class SqlStep:
         out.status = "no_rows" if last is not None and last.no_rows else "failed"
         out.reason = str(last) if last is not None else ""
         return out
+
+    def _refused_by_database(self, sql: str) -> str:
+        """The database's objection to a query the reading check refused ('' when it runs, or the database cannot be
+        reached: that is reported when the corrected query runs)."""
+        try:
+            self.runner.run(sql)
+        except SqlProblem as e:
+            return str(e)
+        except DatabaseUnavailable:
+            return ""
+        return ""
 
     def _subtractions(self, checked: CheckedSql) -> Dict[str, tuple]:
         """The query's own subtractions, each side in words: its printed heading and the condition that picks its
