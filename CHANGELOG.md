@@ -10,6 +10,17 @@
   reproduces every stored verdict): one verdict changes, a refusal that had passed. Measurement only: no change to
   the system. Used together with answer keys v1.2 (kept private with the test set), which make six items follow
   their own written pass and critical rules.
+- **The rule file and its check** ([`calculator/rules.py`](src/policy_rag/calculator/rules.py), `policy-rag
+  check-rules`; [docs](docs/adding_a_policy.md#4-a-rule-file-for-the-policy-calculator-v37)). Step 2 of the
+  calculator: the policy's rules (tier by city, entry ages and family size, Sum Insured options per plan, tenure,
+  the plans with printed premiums, every discount with its conditions and cap, check-up limits, the aggregate
+  deductible and its waiver, and the Schedule of Benefits) are written once, in a YAML file per policy, each with its
+  section, a status (stated, illustrated, not stated, conflict) and the policy's own words. `check-rules` reads the
+  active version from the database and fails on any quote not in the ingested text, any number or name not in its
+  rule's quotes, any value mapped to a printed column whose heading does not show it, and any table, column or
+  printed cell that does not exist. The rule file quotes the policy, so it is kept private like the chunk file; the
+  repository has the format, the check and tests with an invented policy. Nothing reads the rule file yet: no change
+  to the system.
 
 ## Unreleased: v3.6, system fixes from the core-80 review
 

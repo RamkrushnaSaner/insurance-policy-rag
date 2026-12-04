@@ -11,6 +11,7 @@
     policy-rag agreement runs/baseline/run.json labels_filled.csv
     policy-rag evaluate-dialogues --name memory                  # follow-up questions with and without memory
     policy-rag evaluate-sql --config configs/experiments/v35_sql_step.yaml --testset sql_testset_v1.json --name sql_dev
+    policy-rag check-rules data/optima_secure_rules.yaml          # the rule file against the policy's words
 
 Every command takes ``--config`` (default ``configs/default.yaml``) and ``--set key=value`` overrides.
 """
@@ -178,6 +179,30 @@ def cmd_agreement(args):
         print(f"  {d['id']}: human {d['human']}, automatic {d['automatic']} | {d['issues']}")
 
 
+def cmd_check_rules(args):
+    from .calculator.rules import RuleFileError, check_rules, load_rules, read_sources
+    from .database import Database, DatabaseError
+    cfg = _config(args)
+    try:
+        rules = load_rules(args.rules)
+    except (OSError, RuleFileError) as e:
+        sys.exit(f"{args.rules}: {e}")
+    print(rules.summary())
+    try:
+        db = Database(cfg.database)
+        problems = check_rules(rules, read_sources(db, rules.policy))
+        db.close()
+    except DatabaseError as e:
+        sys.exit(str(e))
+    if problems:
+        print(f"\n{len(problems)} problem(s): the rule file says something the policy's words do not support")
+        for p in problems:
+            print(f"  {p}")
+        sys.exit(1)
+    print("Checked: every quote is in the policy text, every number and name is in its quotes, and every table and "
+          "column is in schema policy_sql.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="policy-rag", description="Grounded question answering over insurance policies.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -252,6 +277,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("run")
     p.add_argument("labels", help="labels_to_fill.csv with human_fully_correct filled in (1/0)")
     p.set_defaults(func=cmd_agreement)
+
+    p = common(sub.add_parser("check-rules", help="check a policy's rule file against its words in the database "
+                                                  "(needs database.url_env)"))
+    p.add_argument("rules", help="the rule file (YAML; private: it quotes the policy)")
+    p.set_defaults(func=cmd_check_rules)
     return ap
 
 
