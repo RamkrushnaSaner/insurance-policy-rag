@@ -14,7 +14,7 @@ committed (docs/adding_a_policy.md). Format (YAML; an invented example is in tes
         quotes: ["<the policy's own words>", ...]
         decided: "<the decision taken where the policy is not complete>"   # illustrated and not_stated
         conflict: {about: ..., sources: [...]}                             # conflict: two parts that disagree
-        <the rule's values: the keys RULE_KEYS names>
+        <the rule's values: the keys RULE_KEYS names, and any of OPTIONAL_KEYS>
 
 ``check_rules`` ties every value to the policy, so that no rule can say what the policy does not:
   * every quote is in the ingested policy text: a chunk, or a printed table's title, caption, footnote or the
@@ -58,9 +58,16 @@ RULE_KEYS: Dict[str, Tuple[str, ...]] = {
                           "once_in_lifetime"),
     "benefit.schedule": ("rows",),                         # a benefit for each plan
 }
+# Values a rule may also give, where the policy states them.
+OPTIONAL_KEYS: Dict[str, Tuple[str, ...]] = {
+    "age.entry": ("child_without_parent",),
+    "deductible.applies": ("opted_at", "increased_at"),
+    "deductible.waiver": ("choices", "subject_to_underwriting", "applies_to_all_insured"),
+}
 _META = ("section", "status", "quotes", "decided", "note", "conflict")
 
-# The conditions a discount can need (``when``): the question's details the calculator can tell them from.
+# The conditions a discount can need (``when``; ``when_renewing``: to keep it on renewal): the question's details the
+# calculator can tell them from.
 CONDITIONS: Dict[str, str] = {
     "online_purchase": "bought on the insurer's own website or app",
     "no_intermediary": "bought without an agent or other intermediary",
@@ -80,7 +87,9 @@ _CODES = {("discount.capped", "combine"): {"add"},
 _CODE_WORDS = set().union(*_CODES.values())
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 _FREE_TEXT = {"section", "status", "decided", "note", "about"}   # not checked against the quotes
-_NOT_VALUES = _FREE_TEXT | {"quote", "quotes", "when", "table", "column", "row", "columns", "where", "conflict"}
+_CONDITION_KEYS = ("when", "when_renewing")
+_NOT_VALUES = _FREE_TEXT | set(_CONDITION_KEYS) | {"quote", "quotes", "table", "column", "row", "columns", "where",
+                                                   "conflict"}
 
 
 class RuleFileError(ValueError):
@@ -108,6 +117,7 @@ class Benefit:
     item: Optional[str]
     by_plan: Mapping[str, str]
     quote: str
+    opted_separately: bool = False          # not part of any plan: opted for on its own (and paid for)
 
 
 @dataclass
@@ -128,7 +138,8 @@ class RuleFile:
         rule = self.rules.get("benefit.schedule")
         if rule is None:
             return []
-        return [Benefit(r["name"], r.get("group"), r.get("item"), dict(r["by_plan"]), r["quote"]) for r in rule["rows"]]
+        return [Benefit(r["name"], r.get("group"), r.get("item"), dict(r["by_plan"]), r["quote"],
+                        bool(r.get("opted_separately", False))) for r in rule["rows"]]
 
     def summary(self) -> str:
         counts = [(sum(r.status == s for r in self.rules.values()), s.replace("_", " ")) for s in STATUSES]
@@ -179,7 +190,7 @@ def _rule(rid, body, plans) -> Rule:
     missing = [k for k in RULE_KEYS[rid] if k not in body]
     if missing:
         fail(f"missing {', '.join(missing)}")
-    unknown = set(body) - set(RULE_KEYS[rid]) - set(_META)
+    unknown = set(body) - set(RULE_KEYS[rid]) - set(OPTIONAL_KEYS.get(rid, ())) - set(_META)
     if unknown:
         fail(f"unknown keys {sorted(unknown)}")
     if not isinstance(body.get("section"), str) or not body["section"].strip():
@@ -201,7 +212,7 @@ def _rule(rid, body, plans) -> Rule:
     if conflict is not None:
         _conflict(fail, conflict)
     for path, value in _walk(body):
-        if path and path[-1] == "when" and not (isinstance(value, list) and value
+        if path and path[-1] in _CONDITION_KEYS and not (isinstance(value, list) and value
                                                  and all(c in CONDITIONS for c in value)):
             fail(f"{_dotted(path)} must be a list of conditions from: {', '.join(CONDITIONS)}")
         if path and path[-1] in ("table", "column", "row") and not (isinstance(value, str) and _IDENTIFIER.match(value)):
@@ -247,9 +258,11 @@ def _benefit_rows(fail, rows, plans):
             fail(f"benefit {r['name']!r}: by_plan must give a value for each plan")
         if not all(isinstance(v, str) and v.strip() for v in by_plan.values()):
             fail(f"benefit {r['name']!r}: each value must be the printed text")
-        unknown = set(r) - {"name", "group", "item", "by_plan", "quote"}
+        unknown = set(r) - {"name", "group", "item", "by_plan", "quote", "opted_separately"}
         if unknown:
             fail(f"benefit {r['name']!r}: unknown keys {sorted(unknown)}")
+        if not isinstance(r.get("opted_separately", False), bool):
+            fail(f"benefit {r['name']!r}: opted_separately must be true or false")
 
 
 def _dotted(path) -> str:
