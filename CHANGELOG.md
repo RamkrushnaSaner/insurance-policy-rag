@@ -22,6 +22,20 @@
   repository has the format, the check and tests with an invented policy. Nothing reads the rule file yet: no change
   to the system.
 
+- **The calculator's engine** ([`calculator/engine.py`](src/policy_rag/calculator/engine.py), `details.py`,
+  `tables.py`). Step 3 of the calculator: a question's details in (what is asked, the plan, places, ages, Sum
+  Insured, policy type, deductible, tenure, discount conditions), a result block out, with no model call. Seven
+  operations in a fixed order: resolve by rule (place to tier, age to printed row, Sum Insured to column), fill or
+  ask (a detail not stated takes every value, up to 8 labelled figures; a premium without ages is always asked),
+  look up the printed tables, check eligibility (each failed check is a stated condition), apply discounts (each
+  kind in its own step; kinds the policy does not say how to combine are shown separately, with no single total),
+  compare (a difference in words, a percentage from both sides, lowest and highest), and check the premise (a stated
+  tier, Sum Insured or benefit the rules contradict). A place the rules do not list, read into a tier that lists its
+  places by name, is sent back once, as the reading check does. Tested on an invented policy (50 tests, 6 of 6
+  planted mistakes caught) and, privately, on the real rule file and tables against 30 figures read from the PDF,
+  including both premium illustrations of Section 15 to the rupee. Nothing calls the engine yet: no change to the
+  system.
+
 ## Unreleased: v3.6, system fixes from the core-80 review
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),

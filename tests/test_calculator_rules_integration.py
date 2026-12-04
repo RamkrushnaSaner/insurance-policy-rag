@@ -6,6 +6,7 @@ Runs only when POLICY_RAG_TEST_DATABASE_URL_V35 is set (see test_sql_step_integr
 never production). Everything added is removed before and after.
 """
 import os
+from decimal import Decimal
 
 import pytest
 
@@ -13,7 +14,9 @@ from policy_rag.calculator.rules import check_rules, load_rules, read_sources
 from policy_rag.config import DatabaseConfig
 from policy_rag.database import Database
 
-from test_sql_step_integration import DOC, ENV, _cleanup, _load
+from policy_rag.calculator.tables import SqlTables, TableError
+
+from test_sql_step_integration import AGES, DOC, ENV, _cleanup, _load, premium
 
 pytestmark = pytest.mark.skipif(not os.environ.get(ENV), reason=f"{ENV} is not set (opt-in database test)")
 
@@ -105,3 +108,17 @@ def test_an_invented_rule_file_passes_against_the_database(db, tmp_path):
     assert check_rules(load_rules(path), read_sources(db, DOC)) == [
         "checkup.limit.columns.2500000: 2500000 is not in the printed heading of limit_si_15_lakhs "
         "('Printed heading: 15 Lakhs (Limit of Cover in Rs.)')"]
+
+
+def test_sql_tables_read_one_cell_and_a_column(db):
+    t = SqlTables(db)
+    assert t.cell("premium_table", "si_1000000", {"plan": "Zenith Care", "tier": 2, "age": "31"}) == \
+        premium("Zenith Care", 2, "31", 1000000)
+    assert t.cell("premium_table", "si_1000000", {"plan": "Zenith Care", "tier": 2, "age": "99"}) is None
+    assert sorted(t.column("premium_table", "age", {"plan": "Zenith Care", "tier": 1})) == sorted(AGES)
+    assert t.cell("deductible_discount_table", "pct_suraksha_secure_super_secure_upto_20l",
+                  {"deductible_inr": 25000}) == Decimal("21.5")
+    with pytest.raises(TableError):
+        t.cell("premium_table", "si_7", {"plan": "Zenith Care"})
+    with pytest.raises(TableError):
+        t.cell("premium_table", "si_1000000", {"plan": "Zenith Care", "tier": 2})      # 4 rows, not one
