@@ -109,6 +109,15 @@ _DECLINE = re.compile(
     r"\bnot (possible|able) to (determine|answer|say)|outside the scope|beyond the (scope|provided)", re.I)
 
 
+# Markdown emphasis is not wording: "is **not specified** in the provided policy text" refuses like the plain words
+_EMPHASIS = re.compile(r"\*\*|__")
+
+
+def plain_md(text: str) -> str:
+    """The text without bold markers (** and __), for the checks that read an answer's wording."""
+    return _EMPHASIS.sub("", text or "")
+
+
 def sentences_of(text: str):
     return [s.strip() for s in re.split(r"\n+|(?<=[.!?])\s+", text or "") if s.strip()]
 
@@ -142,6 +151,7 @@ def clauses_of(text: str) -> list:
 def declines_at_start(answer: str) -> bool:
     """A refusal or "the policy does not say" within the first two sentences (an answer that invents first and
     hedges at the end does not count)."""
+    answer = plain_md(answer)
     if is_no_answer(answer):
         return True
     head = " ".join(re.sub(r"^[\W_]+", "", s) for s in sentences_of(answer)[:2])
@@ -149,6 +159,7 @@ def declines_at_start(answer: str) -> bool:
 
 
 def admits_gap(answer: str) -> bool:
+    answer = plain_md(answer)
     return bool(_DECLINE.search(answer or "")) or bool(re.search(
         r"\bno\b[^.;:\n]{0,60}\b(mention|mentioned|information|specified|stated|provided|details|listed)\b", answer or "", re.I))
 
@@ -171,13 +182,14 @@ def opens_with_hedge(answer: str) -> bool:
     """The answer opens by saying the policy text does not give the answer ("Not specified in the provided policy
     text.", "The policy text does not explicitly list ...", "It is not possible to confirm ..."): its first sentence
     hedges and it does not open with a yes or no."""
+    answer = plain_md(answer)
     first = next(iter(sentences_of(answer)), "")
     return bool(_HEDGE.search(re.sub(r"^[\W_]+", "", first))) and answer_polarity(answer) is None
 
 
 def answer_polarity(answer: str):
     """'yes' / 'no' when the answer opens with one (e.g. "No, return transportation is not covered")."""
-    m = re.match(r"[\W_]*(?:(?:based on|according to|as per)[^,\n]{0,80},\s*)?(yes|no)\b\s*[,.!:;–—-]", (answer or "").lower())
+    m = re.match(r"[\W_]*(?:(?:based on|according to|as per)[^,\n]{0,80},\s*)?(yes|no)\b\s*[,.!:;–—-]", plain_md(answer).lower())
     return m.group(1) if m else None
 
 
@@ -242,7 +254,7 @@ def score_answer(item: dict, answer: str, context: str, corpus_norm: str, gen=No
     issues = []
     add = lambda stage, kind, text: issues.append({"stage": stage, "kind": kind, "issue": text})
     a, a_norm, c_norm = answer or "", norm_text(answer), norm_text(context)
-    v = {"refused": is_no_answer(a), "fact_recall": None, "facts_missing": [], "table": None}
+    v = {"refused": is_no_answer(plain_md(a)), "fact_recall": None, "facts_missing": [], "table": None}
     if error:
         add("reliability", "error", f"pipeline error: {str(error)[:80]}")
     if item["answerable"]:
@@ -298,7 +310,7 @@ def score_answer(item: dict, answer: str, context: str, corpus_norm: str, gen=No
                 add("generation", "says_missing", "says something is not shown, but the context has: " + ", ".join(missing_said))
     elif gate_route != "ask" and not declines_at_start(a):
         add("generation", "not_declined", "answered instead of saying the policy does not cover it")
-    if a and not is_no_answer(a):
+    if a and not v["refused"]:
         for p in item.get("must_not", []):
             m = next((m for m in re.finditer(p, a_norm) if not negated_before(a_norm, m.start())), None)
             if m:

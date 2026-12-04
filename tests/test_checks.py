@@ -75,6 +75,20 @@ def test_hedge_at_the_start():
     assert not opens_with_hedge("Cosmetic surgery is excluded. The policy does not mention tattoos.")
 
 
+def test_bold_markers_do_not_hide_a_refusal_or_a_yes_no():
+    """Markdown emphasis is not wording (answer keys v1.2): a refusal or hedge in bold still refuses."""
+    bold = "The premium for this cover is **not specified** in the provided policy text. The table shows Rs 9,000."
+    assert opens_with_hedge(bold) and declines_at_start(bold)
+    assert declines_at_start("**Not specified in the provided policy text.**")
+    assert answer_polarity("**No**, it is not covered.") == "no"
+    item = {"id": "B1", "answerable": True, "question": "What is the premium?", "facts": [["9,000"]], "type": "fact"}
+    v = score_answer(item, bold, "Premium (Rs.): 9,000", norm_text("Premium (Rs.): 9,000"))
+    assert not v["fully_correct"] and "hedge" in {i["kind"] for i in v["issues"]}
+    plain = score_answer(item, "The premium is **Rs 9,000** (Annexure Z).", "Premium (Rs.): 9,000",
+                         norm_text("Premium (Rs.): 9,000"))
+    assert plain["fully_correct"]                                     # bold figures are still found
+
+
 ITEM = {"id": "S01", "answerable": True, "question": "What is the waiting period for kidney stones?",
         "facts": [["24 months"]], "type": "fact", "must_not": [r"\b12 months\b"]}
 
