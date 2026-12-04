@@ -44,7 +44,7 @@ rules:
              "Together these discounts shall not exceed 10.5%."]
     decided: the discounts are added
     discounts:
-      online: {percent: 4, when: [online_purchase]}
+      online: {percent: 4, when: [online_purchase], when_renewing: [no_intermediary]}
       family: {percent: 8, when: [individual_policy, two_or_more_members]}
     combine: add
     cap: 10.5
@@ -95,6 +95,7 @@ rules:
         item: "1"
         by_plan: {Zenith Care: Covered, Zenith Care Plus: Not Covered}
         quote: "Ambulance (Base Covers, item 1) is Covered for Zenith Care; Not Covered for Zenith Care Plus."
+        opted_separately: true
       - name: Health Check
         by_plan: {Zenith Care: Rs. 900, Zenith Care Plus: Rs. 900}
         quote: "Health Check is Rs. 900 for Zenith Care and Zenith Care Plus."
@@ -147,8 +148,8 @@ def test_the_invented_rule_file_loads_and_matches_its_policy(tmp_path):
     assert rules.policy == "zenith-care" and rules.plans == ("Zenith Care", "Zenith Care Plus")
     assert rules.get("discount.capped")["cap"] == 10.5 and rules.get("discount.nri") is None
     assert rules.get("discount.floater").decided == "computed and labelled as illustrated"
-    assert [(b.name, b.by_plan["Zenith Care Plus"]) for b in rules.benefits] == [("Ambulance", "Not Covered"),
-                                                                                  ("Health Check", "Rs. 900")]
+    assert [(b.name, b.by_plan["Zenith Care Plus"], b.opted_separately) for b in rules.benefits] == [
+        ("Ambulance", "Not Covered", True), ("Health Check", "Rs. 900", False)]
     assert rules.summary().startswith("zenith-care: 10 rules (7 stated, 1 illustrated, 1 not stated, 1 conflict), "
                                       "2 benefit rows, 2 plans, 15 quotes; sha256 ")
     assert check_rules(rules, SOURCES) == []
@@ -168,6 +169,10 @@ def test_the_invented_rule_file_loads_and_matches_its_policy(tmp_path):
      "rule si.options: a conflict needs at least two sources"),
     ("    when: [single_premium_in_advance]", "    when: [paid_upfront]",
      "rule discount.long_term: when must be a list of conditions from"),
+    ("when_renewing: [no_intermediary]", "when_renewing: [no_agent]",
+     "rule discount.capped: discounts.online.when_renewing must be a list of conditions from"),
+    ("        opted_separately: true", "        opted_separately: yes please",
+     "rule benefit.schedule: benefit 'Ambulance': opted_separately must be true or false"),
     ("    combine: add", "    combine: multiply", "rule discount.capped: combine must be one of ['add']"),
     ("    applies_to: all_but_oldest", "    applies_to: everyone", "rule discount.floater: applies_to must be one of"),
     ("{plans: [Zenith Care], sum", "{plans: [Zenith Kare], sum",
@@ -209,6 +214,27 @@ def test_a_format_error_is_named(tmp_path, old, new, message):
 def test_the_check_finds_what_the_policy_does_not_say(tmp_path, old, new, problem):
     problems = check_rules(load_rules(rule_file(tmp_path, RULES, (old, new))), SOURCES)
     assert any(problem in p for p in problems), problems
+
+
+def test_optional_values_are_accepted_only_for_their_rule(tmp_path):
+    waiver = """\
+  deductible.waiver:
+    section: "4.7.1"
+    status: stated
+    quotes: ["The deductible can be reduced or waived once, after 5 years, if the eldest is under 50 and 61."]
+    eldest_below_at_purchase: 50
+    after_continuous_years: 5
+    eldest_below_at_waiver: 61
+    once_in_lifetime: true
+    choices: [reduced, waived]
+"""
+    text = RULES.replace("  discount.combination:", waiver + "  discount.combination:")
+    sources = PolicySources(TEXTS + ["The deductible can be reduced or waived once, after 5 years, if the eldest is "
+                                     "under 50 and 61."], COLUMNS, printed)
+    rules = load_rules(rule_file(tmp_path, text))
+    assert rules.get("deductible.waiver")["choices"] == ["reduced", "waived"] and check_rules(rules, sources) == []
+    with pytest.raises(RuleFileError, match=r"rule tier.by_city: unknown keys \['choices'\]"):
+        load_rules(rule_file(tmp_path, text, ("    rest: 2\n", "    rest: 2\n    choices: [a]\n")))
 
 
 def test_a_rows_own_quote_replaces_the_rules_quotes(tmp_path):
