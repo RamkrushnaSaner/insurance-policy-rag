@@ -220,6 +220,27 @@ class SqlConfig:
 
 
 @dataclass
+class CalculatorConfig:
+    """The policy calculator (policy_rag/calc_step.py, v3.7) in place of the SQL step: the answer model extracts the
+    question's details with the question's words for each (prompt ``template``), code checks them, and the engine
+    (calculator/engine.py) applies the policy's rules (the private rule file ``rules``) to the printed tables of
+    schema policy_sql, read with the app login (``database``). The answer model then explains the result block."""
+    enabled: bool = False
+    rules: str = ""                      # the rule file (private: it quotes the policy), e.g. data/optima_secure_rules.yaml
+    check_rules: bool = True             # at start-up, check the rule file against the policy's words (policy-rag check-rules)
+    template: str = "calc_v1"            # prompts.CALC_TEMPLATES
+    max_retries: int = 2                 # corrected replies after one that could not be used
+    max_new_tokens: int = 700            # answer tokens of one reply; the thinking settings are unchanged
+    max_listed: int = 8                  # a detail not stated is listed for every value while the figures fit this many
+    # every question gets the extraction call ("all"): the model says whether the calculator is needed, so no word
+    # list decides it
+    gate: str = "all"
+    # an answer with a figure that is in neither the context nor the question: "block" replaces it with the result
+    # block written out plainly; "keep" keeps it (the check is recorded either way)
+    on_unsupported_figures: str = "block"
+
+
+@dataclass
 class Config:
     documents: List[DocumentConfig] = field(default_factory=list)
     embedder: EmbedderConfig = field(default_factory=EmbedderConfig)
@@ -236,6 +257,7 @@ class Config:
     database: DatabaseConfig = field(default_factory=DatabaseConfig)
     tables: TablesConfig = field(default_factory=TablesConfig)
     sql: SqlConfig = field(default_factory=SqlConfig)
+    calculator: CalculatorConfig = field(default_factory=CalculatorConfig)
     plugins: List[str] = field(default_factory=list)   # modules imported first (they can register new component types)
     source: Optional[str] = None         # the file this config was read from (set by load_config)
 
@@ -379,6 +401,18 @@ def load_config(path: Union[str, Path, None] = None, overrides=None, data: Optio
         raise ConfigError("sql.gate_similarity: a cosine between -1 and 1, or null")
     if cfg.sql.max_rows < 1 or cfg.sql.max_retries < 0 or cfg.sql.statement_timeout_ms < 1 or cfg.sql.examples < 0:
         raise ConfigError("sql: max_rows and statement_timeout_ms must be at least 1, max_retries and examples at least 0")
+    if cfg.calculator.enabled and (cfg.sql.enabled or cfg.tables.enabled):
+        raise ConfigError("calculator.enabled cannot be on with sql.enabled or tables.enabled: the calculator takes the "
+                          "SQL step's place")
+    if cfg.calculator.enabled and not cfg.calculator.rules:
+        raise ConfigError("calculator.rules: the rule file is required with calculator.enabled")
+    if cfg.calculator.gate != "all":
+        raise ConfigError(f"calculator.gate: expected all, got {cfg.calculator.gate!r}")
+    if cfg.calculator.on_unsupported_figures not in ("block", "keep"):
+        raise ConfigError("calculator.on_unsupported_figures: expected block or keep, got "
+                          f"{cfg.calculator.on_unsupported_figures!r}")
+    if cfg.calculator.max_retries < 0 or cfg.calculator.max_listed < 1:
+        raise ConfigError("calculator: max_retries must be at least 0 and max_listed at least 1")
     if cfg.embedder.padding_side not in (None, "left", "right"):
         raise ConfigError(f"embedder.padding_side: expected left, right or null, got {cfg.embedder.padding_side!r}")
     return cfg

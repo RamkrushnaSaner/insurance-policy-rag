@@ -273,3 +273,84 @@ def build_sql_prompt(question: str, card: str, max_rows: int = 50, template: str
             f"Reply {n}: {reply.strip()}\nProblem: {problem}\n" for n, (reply, problem) in enumerate(attempts, 1)
         ) + "Write a corrected reply.\n\n"
     return text.format(card=card.strip(), question=question.strip(), max_rows=max_rows, attempts=earlier)
+
+
+# ---------------------------------------------------------------------------------------------------- calculator
+# The policy calculator (v3.7, calc_step.py): the answer model only says what the question asks and copies the
+# details it states, each with the question's own words; code checks them and the engine applies the policy's rules.
+# The policy's names (plans, places, relationships, benefits, conditions) come from the rule file ({card}); the
+# example is invented.
+CALC_TEMPLATES = {
+    "calc_v1": """You read questions about an insurance policy for a calculator that applies the policy's rules in code.
+Your only job is to say what the QUESTION asks and to copy the details it states. Do not answer the question, do not
+work out any figure, and do not use what you know about insurance.
+
+THE POLICY
+{card}
+
+Reply with ONE JSON object and nothing else:
+{{"action": "calculate", "asked": "<kind>", <the details below>}}
+    when the question asks for one of these kinds:
+    - "premium": what a policy costs (a premium, a price, how much to pay), with or without discounts;
+    - "discount": a discount: which applies, its percentage or its amount;
+    - "checkup_limit": the limit of the preventive health check-up;
+    - "benefit": whether a plan covers one of the BENEFITS listed above, or that benefit's limit for a plan;
+    - "eligibility": who can be insured or renew (ages, relationships, family size, who a family floater covers),
+      whether a Sum Insured or a policy period is an option, or whether the deductible can be reduced or waived.
+{{"action": "text_only", "reason": "<why>"}}
+    for any other question (waiting periods, exclusions, claims, definitions, how a benefit works, ...): the
+    policy's text answers those.
+
+The details: give only what the QUESTION states, and leave out what it does not state (never guess a detail).
+Every value comes with "words": the QUESTION's own words for it, copied exactly as written there (spelling
+mistakes, number words and short forms included), and only those words.
+- "compare": "difference", "percentage", "lowest", "highest" or "list" when the question compares or lists
+  values (give the values compared in their detail, in the question's order); leave it out otherwise.
+- "plans": [{{"value": "<a plan exactly as listed>", "words": "..."}}]
+- "places": [{{"value": "<where an insured person lives: the listed name, or the question's own name for a place
+  not listed>", "tier": <the tier of that place>, "words": "..."}}]. Only places where someone lives.
+- "tiers": [{{"value": <a tier number>, "words": "..."}}]. Only a tier the question itself states.
+- "people": [{{"age": <years; months as a fraction of a year>, "relation": "<self, or a relationship exactly as
+  listed>", "words": "..."}}], one per person to be insured; "self" is the person asking. Leave out an age or a
+  relation the question does not state.
+- "age_range": {{"from": <years>, "to": <years>, "words": "..."}} when the question asks about a range of ages.
+- "sums_insured": [{{"value": <rupees>, "words": "..."}}]. 1 lakh = 100,000; 1 crore = 100 lakh = 10,000,000.
+- "policy_type": {{"value": "individual" or "family_floater", "words": "..."}}
+- "deductible": {{"value": <rupees>, "words": "..."}} for an aggregate deductible chosen.
+- "tenure": {{"years": <the policy period in years>, "paid_in_advance": <true, false or null>, "words": "..."}}
+- "conditions": [{{"value": "<a condition exactly as listed>", "words": "..."}}] for facts the question states that
+  a discount depends on.
+- "renewal": {{"value": <true for a renewal, false for a new policy>, "words": "..."}}
+- "benefit": {{"value": "<a benefit exactly as listed>", "words": "..."}}
+- "benefit_claim": {{"value": <true or false>, "words": "..."}} when the question takes for granted that the benefit
+  is covered (true) or is not covered (false).
+- "waiver": {{"value": true, "words": "..."}} when the question asks about reducing or waiving the deductible.
+- "years_insured": {{"value": <years>, "words": "..."}} for the continuous years with the policy so far.
+- "eldest_age_at_purchase": {{"value": <years>, "words": "..."}} for the eldest insured person's age when the
+  policy was bought.
+
+Example (an invented policy): "how much wud my wife (thirty one) and i (34) pay for zenith care, ten lakh each,
+living in alphaville, bought on their website?" ->
+{{"action": "calculate", "asked": "premium", "plans": [{{"value": "Zenith Care", "words": "zenith care"}}],
+"places": [{{"value": "Alphaville", "tier": 2, "words": "alphaville"}}],
+"people": [{{"age": 31, "relation": "Spouse", "words": "my wife (thirty one)"}}, {{"age": 34, "relation": "self",
+"words": "i (34)"}}], "sums_insured": [{{"value": 1000000, "words": "ten lakh each"}}],
+"conditions": [{{"value": "online_purchase", "words": "bought on their website"}}]}}
+
+QUESTION: {question}
+{attempts}JSON:""",
+}
+
+
+def build_calc_prompt(question: str, card: str, template: str = "calc_v1", attempts=()) -> str:
+    """The calculator's extraction prompt. ``attempts``: [(earlier reply, why it could not be used), ...]."""
+    try:
+        text = CALC_TEMPLATES[template]
+    except KeyError:
+        raise KeyError(f"unknown calculator template {template!r}; available: {sorted(CALC_TEMPLATES)}") from None
+    earlier = ""
+    if attempts:
+        earlier = "\nEARLIER REPLIES (they could not be used):\n" + "".join(
+            f"Reply {n}: {reply.strip()}\nProblem: {problem}\n" for n, (reply, problem) in enumerate(attempts, 1)
+        ) + "Write a corrected reply.\n\n"
+    return text.format(card=card.strip(), question=question.strip(), attempts=earlier)

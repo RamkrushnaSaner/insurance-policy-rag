@@ -99,7 +99,8 @@ Then point the config at it (`evaluation.testset`) and run `policy-rag evaluate 
 
 ## 4. A rule file (for the policy calculator, v3.7)
 
-The calculator (in progress) applies a policy's pricing and benefit rules in code: which tier a city is in, which
+The calculator (v3.7, `configs/experiments/v37.yaml`; not evaluated or adopted yet) applies a policy's pricing and
+benefit rules in code: which tier a city is in, which
 printed age row and Sum Insured column apply, which discounts apply and how they combine, what each plan covers.
 The printed tables stay in the database (migration 003); the rules that say how to read them go in a **rule file**,
 one YAML file per policy. Its format and the rules the calculator knows are described at the top of
@@ -130,6 +131,11 @@ the printed tables: a question's details in, a result block out, with no model c
 rule the calculator does not apply, and a rule marked `illustrated`, `not_stated` or `conflict` is always shown to the
 reader as such. List the conditions of a discount (`when`) with the one that names it first (being a group employee,
 for an employee discount): when a question states that one but not the others, the result says what else is needed.
+
+To use it, set `calculator.enabled: true` and `calculator.rules` to the file (as v37.yaml does). The calculator
+then takes the SQL step's place: the answer model copies each question's details with the question's own words,
+code checks them, and the engine computes. At start-up the rule file is checked as `check-rules` does, and a file
+that departs from the policy's words stops the start.
 
 **The rule file quotes the policy, so it stays out of git**, like the chunk file: keep it under `data/` (ignored by
 git) or with your other private policy files.

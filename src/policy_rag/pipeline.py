@@ -7,8 +7,10 @@ tables gets the exact values from the database (tables.py) as the first context 
 to those tables become search candidates. ``sql`` acts only with ``sql.enabled`` (v3.5): a question about the
 numeric tables gets the rows of the SQL the answer model wrote (sql_step.py) as the first passage, with the text
 linked to those tables; when a detail is missing, the step's question for the user is the reply (``ask``); when
-the tables hold no value, a short note says so and the text passages answer. ``RAGSystem`` builds every component
-from a config and is the main entry point::
+the tables hold no value, a short note says so and the text passages answer. With ``calculator.enabled`` (v3.7) the
+policy calculator (calc_step.py) takes the SQL step's place and exits: its result block is the first passage, or
+its question for the user is the reply. ``RAGSystem`` builds every component from a config and is the main entry
+point::
 
     from policy_rag import RAGSystem
     rag = RAGSystem.from_config("configs/default.yaml")
@@ -141,6 +143,8 @@ class RAGPipeline:
         mistaken for one about a value)."""
         if out is None:
             return ""
+        if hasattr(out, "passage"):                          # the policy calculator's result block (v3.7)
+            return out.passage()
         if out.status in ("not_in_tables", "no_rows"):
             return self.NO_TABLE_VALUE
         if not out.answered:
@@ -219,9 +223,10 @@ class RAGPipeline:
         refused = is_no_answer(answer)
         unsupported = [] if refused else unsupported_figures(answer, context, query)
         check = {"unsupported_figures": unsupported, "refused": refused, "fallback": False}
-        if unsupported and self.cfg.sql.on_unsupported_figures == "rows":
+        mode = getattr(self.sql, "on_unsupported_figures", None) or self.cfg.sql.on_unsupported_figures
+        if unsupported and mode in ("rows", "block"):
             self.log(f"the answer to {query[:50]!r} has figures not in the context ({', '.join(unsupported)}): "
-                     "replaced by the rows written out plainly")
+                     "replaced by the " + ("result" if mode == "block" else "rows") + " written out plainly")
             check.update(fallback=True, model_answer=answer, answer=out.plain_text())
         return check
 
@@ -450,7 +455,14 @@ class RAGSystem:
 
     def _sql_step(self, cfg: Config):
         """The SQL step over schema policy_sql, as a login that reads it and nothing else (``sql.url_env``); the
-        gate's closeness uses the dense search's embedder."""
+        gate's closeness uses the dense search's embedder. With ``calculator.enabled``, the policy calculator in its
+        place, reading the printed tables with the app login (``database``)."""
+        if cfg.calculator.enabled:
+            from .calc_step import CalcStep
+            from .database import Database
+            db = getattr(self.retriever.dense, "db", None) or Database(cfg.database)
+            return CalcStep.from_config(cfg.calculator, self.answerer, db, resolve_input(cfg.calculator.rules, cfg),
+                                        self.log)
         if not cfg.sql.enabled:
             return None
         from .sql_step import SqlStep
@@ -485,7 +497,9 @@ class RAGSystem:
         dense = "dense" if cfg.retrieval.dense_backend == "faiss" else f"dense from {cfg.retrieval.dense_backend}"
         tables = "" if system.tables is None else (f"; tables of {system.tables.data.doc!r} from the database "
                                                    f"(version {system.tables.cat['version_label']})")
-        if system.sql is not None:
+        if system.sql is not None and cfg.calculator.enabled:
+            tables += f"; policy calculator (prompt {cfg.calculator.template}, rule file {system.sql.rules.sha256[:12]})"
+        elif system.sql is not None:
             tables += (f"; SQL step over {len(system.sql.card.tables)} tables (prompt {cfg.sql.template}, gate closeness "
                        f"{cfg.sql.gate_similarity if cfg.sql.gate_similarity is not None else 'off'})")
         log(f"Ready: {len(corpus.chunks)} chunks indexed ({dense} + {'BM25' if cfg.retrieval.use_bm25 else 'no BM25'}); "
