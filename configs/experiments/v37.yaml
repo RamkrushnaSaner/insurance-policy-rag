@@ -1,5 +1,5 @@
 # v3.7: the policy calculator in the SQL step's place (CHANGELOG, "v3.7"). The answer model reads the question once
-# (prompt calc_v1: what it asks and the details it states, each with the question's words), code checks that
+# (prompt calc_v2: what it asks and the details it states, each with the question's words), code checks that
 # reading, and the engine applies the policy's rule file to the printed tables; the answer model explains the
 # result block. Policy-text questions take the same path as in v3.6 (same prompt, so cached answers are reused).
 # Needs what v36.yaml needs except the SQL login (the printed tables are read with the app login in DATABASE_URL),
@@ -12,3 +12,4 @@ sql:
 calculator:
   enabled: true
   rules: data/optima_secure_rules.yaml
+  template: calc_v2          # calc_v1 sent table questions to text only (prompts.py, the note above calc_v2)

@@ -37,7 +37,8 @@ class Scripted:
         self.prompts.append(prompt)
         reply = self.replies.pop(0)
         return {"key": f"k{len(self.prompts)}", "answer": reply if isinstance(reply, str) else json.dumps(reply),
-                "think_tokens": 10, "answer_tokens": 5, "seconds": 0.1, "from_cache": False}
+                "thinking": f"thought {len(self.prompts)}", "think_tokens": 10, "answer_tokens": 5, "seconds": 0.1,
+                "from_cache": False}
 
 
 @pytest.fixture(scope="module")
@@ -138,11 +139,81 @@ def test_an_unlisted_place_read_as_tier_1_is_sent_back_once_then_kept(zenith):
 def test_text_only_ask_and_failed(zenith):
     out = step(zenith, [{"action": "text_only", "reason": "a waiting period"}]).run("What is the waiting period?")
     assert out.status == "text_only" and out.reason == "a waiting period" and out.block() == "" and out.passage() == ""
-    out = step(zenith, [{"action": "calculate", "asked": "premium",
-                         "plans": [{"value": "Zenith Care", "words": "zenith care"}]}]).run("premium for zenith care?")
-    assert out.status == "ask" and "the age of each person" in out.clarification
+    no_age = {"action": "calculate", "asked": "premium", "plans": [{"value": "Zenith Care", "words": "zenith care"}]}
+    out = step(zenith, [no_age, no_age]).run("premium for zenith care?")
+    assert out.status == "ask" and "the age of each person" in out.clarification and len(out.attempts) == 2
+    assert out.attempts[0]["problem"].startswith("the calculator would have to ask the person: Premiums are printed by "
+                                                 "age")
+    assert out.attempts[0]["problem"].endswith("if it does not, send the same reply again")
     out = step(zenith, ["no json here"] * 3).run(Q)
     assert out.status == "failed" and len(out.attempts) == 3 and "not one JSON object" in out.reason
+
+
+# ------------------------------------------- after the core-80 calc run (shapes seen there; the wording is invented)
+def test_an_age_the_question_states_is_asked_of_the_model_before_the_person(zenith):
+    q = "What does zenith care cost for a 31 year old in Beta Town with 10 lakh?"
+    no_age = with_(GOOD, people=[], conditions=[])
+    good = with_(GOOD, people=[{"age": 31, "relation": "self", "words": "31 year old"}], conditions=[])
+    out = step(zenith, [no_age, good]).run(q)
+    assert out.status == "answered" and len(out.attempts) == 2 and f"age 31 (row 31): {inr(P31)}" in out.block()
+    assert "the calculator would have to ask the person" in out.attempts[0]["problem"]
+
+
+def test_an_ask_on_the_last_reply_goes_to_the_person(zenith):
+    no_age = {"action": "calculate", "asked": "premium", "plans": [{"value": "Zenith Care", "words": "zenith care"}]}
+    out = step(zenith, [no_age], max_retries=0).run("premium for zenith care?")
+    assert out.status == "ask" and len(out.attempts) == 1
+    bad = with_(no_age, plans=[{"value": "Zenith Care", "words": "zenith gold"}])
+    out = step(zenith, [bad, no_age], max_retries=1).run("premium for zenith care?")
+    assert out.status == "ask" and len(out.attempts) == 2           # no reply left to send back: the person is asked
+
+
+@pytest.mark.parametrize("value, words, tier", [("Tier 1 city", "a tier 1 city", 1), ("Tier-2", "tier-2", 2)])
+def test_a_tier_written_as_a_place_is_a_stated_tier(zenith, value, words, tier):
+    # the core-80 calc run: "a Tier 1 city" was looked up as an unlisted place, sent back to be read as Tier 2, and
+    # the block printed Tier 2 premiums for a Tier 1 question
+    q = f"What does zenith care cost for a 31 year old in {words} with 10 lakh?"
+    reply = with_(GOOD, places=[{"value": value, "tier": tier, "words": words}], conditions=[],
+                  people=[{"age": 31, "relation": "self", "words": "31 year old"}])
+    out = step(zenith, [reply]).run(q)
+    assert out.status == "answered" and len(out.attempts) == 1 and out.details["tiers"] == [tier]
+    assert "places" not in out.details and inr(premium("Zenith Care", tier, "31", 1000000)) in out.block()
+    assert inr(premium("Zenith Care", 3 - tier, "31", 1000000)) not in out.block()
+
+
+def test_only_the_person_asking_is_self_and_one_person_at_two_ages_is_an_age_range(zenith):
+    q = "For zenith care, 10 lakh, in Beta Town, how much more is the premium at age 41 than at age 40?"
+    two = with_(GOOD, conditions=[], compare="difference",
+                people=[{"age": 40, "relation": "self", "words": "age 40"}, {"age": 41, "relation": "self", "words": "age 41"}])
+    rng = with_(GOOD, conditions=[], compare="difference", people=[],
+                age_range={"from": 40, "to": 41, "words": "at age 41 than at age 40"})
+    out = step(zenith, [two, rng]).run(q)
+    assert 'people: 2 people are "self", but only the person asking is "self"' in out.attempts[0]["problem"]
+    diff = premium("Zenith Care", 1, "41", 1000000) - premium("Zenith Care", 1, "40", 1000000)
+    assert out.status == "answered" and f"is {inr(diff)} more than" in out.block()
+
+
+def test_a_sent_back_reply_names_both_fixes(zenith):
+    q = "Which zenith plan gives the biggest discount?"
+    reply = {"action": "calculate", "asked": "discount", "plans": [{"value": "Zenith Basic", "words": "Zenith Basic"}]}
+    out = step(zenith, [reply, {"action": "calculate", "asked": "discount"}]).run(q)
+    problem = out.attempts[0]["problem"]
+    assert "the words 'Zenith Basic' are not in the QUESTION; copy them exactly as written there (for one item of a " \
+           "list that shares its words, only that item's own words), or leave this detail out" in problem
+    assert problem.endswith("Give only what the QUESTION states: copy its own words for each detail, and leave out any "
+                            "detail it does not state")
+
+
+def test_the_calc_v2_prompt_routes_by_what_is_asked(zenith):
+    from policy_rag.prompts import CALC_TEMPLATES, build_calc_prompt
+    v1 = build_calc_prompt("q?", calc_card(zenith), "calc_v1")
+    v2 = build_calc_prompt("q?", calc_card(zenith), "calc_v2")
+    assert "policy's text answers those" in v1 and "policy's text answers those" not in v2
+    assert "when any part of the question asks for one of these kinds" in v2
+    assert "Decide by what the QUESTION asks, not by where you think the answer is written" in v2
+    # the rest is calc_v1's: the example and the details are unchanged
+    tail = CALC_TEMPLATES["calc_v1"].split("Example (an invented policy)")[1]
+    assert tail in CALC_TEMPLATES["calc_v2"]
 
 
 def test_parse_reply_takes_the_first_object_with_an_action():
@@ -190,7 +261,7 @@ def test_a_text_only_question_has_the_same_prompt_as_without_the_calculator(tmp_
 
 def test_a_missing_detail_is_asked(tmp_path, zenith):
     rag, _ = _system(tmp_path, zenith, [{"action": "calculate", "asked": "premium",
-                                         "plans": [{"value": "Zenith Care", "words": "zenith care"}]}])
+                                         "plans": [{"value": "Zenith Care", "words": "zenith care"}]}] * 2)
     r = rag.ask("What is the premium for zenith care?", show_sources=False)
     assert r.route == "ask" and "the age of each person to be insured" in r.answer
 
@@ -222,6 +293,9 @@ def test_the_run_record(tmp_path, zenith):
     assert rec["sql"]["status"] == "answered" and rec["sql"]["asked"] == "premium"
     assert rec["sql"]["details"]["plans"] == ["Zenith Care"] and rec["sql"]["rules_sha256"] == rag.sql.rules.sha256
     assert rec["context"].startswith("[Policy calculator]")
+    reply = rec["sql"]["replies"][0]                   # the reply as written, and its thinking, are in the run file
+    assert json.loads(reply["reply"]) == GOOD and reply["thinking"] == "thought 1" and reply["action"] == "calculate"
+    assert reply["problem"] is None and reply["think_tokens"] == 10
 
 
 def test_a_full_evaluation_run_with_the_calculator(tmp_path, zenith):

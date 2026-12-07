@@ -231,6 +231,10 @@ class Calculator:
                 if other:
                     b.corrections.append(f"The question states Tier {other[0]}, but the policy lists {p.name} in Tier "
                                          f"{listed} ({src(sec)}), so Tier {listed} applies.")
+                elif p.tier_read is not None and p.tier_read != listed:
+                    # the place's tier as read (from the question, or the reader's own idea): the policy's list decides
+                    b.corrections.append(f"{p.name} was read as Tier {p.tier_read}, but the policy lists {p.name} in "
+                                         f"Tier {listed} ({src(sec)}), so Tier {listed} applies.")
             else:
                 read = p.tier_read
                 problem_key = f"unlisted-place:{plain(p.name)}"
@@ -476,7 +480,7 @@ class Calculator:
         entry = self.rules.get("age.entry")
         if entry and age * DAYS < Decimal(entry["insured_age"]["from_days"]):
             notes.append(f"{src(entry.section)} covers insured persons from {entry['insured_age']['from_days']} "
-                         f"days of age.")
+                         f"days of age; this person is younger than {entry['insured_age']['from_days']} days.")
         if row is None:
             return None, notes
         mark = self.rules.get("age.row")
@@ -488,12 +492,9 @@ class Calculator:
                 text += f"; a new policy can be bought up to age {limit} ({src(entry.section)})"
             notes.append(text + ".")
         if age != years:
-            nxt = next((lab for lab, (open_, n, _) in rows.items() if not open_ and n == years + 1), None)
-            if nxt:
-                v = self.tables.cell(table, column, {PLAN_COLUMN: plan, TIER_COLUMN: tier, age_col: nxt})
-                if v is not None:
-                    notes.append(f"Age {age.normalize():f} is counted in completed years (row {row}); the policy does "
-                                 f"not say how part years count, and the row for age {years + 1} prints {b.money(v)}.")
+            # the block states only figures it uses: a row it does not use (the next age's) is not printed
+            notes.append(f"Age {age.normalize():f} is counted in completed years (row {row}); the policy does not say "
+                         f"how part years count.")
         return row, notes
 
     # -------------------------------------------------------------------------- 4: eligibility in a premium

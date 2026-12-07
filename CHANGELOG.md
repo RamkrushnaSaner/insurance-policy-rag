@@ -50,6 +50,37 @@
   block written out plainly. At start-up the rule file is checked against the policy's words in the database. The
   printed tables are read with the app login (no SQL login needed). v36.yaml is unchanged.
 
+- **Calculator fix round 1, from the core-80 calc run** ([`calc_step.py`](src/policy_rag/calc_step.py),
+  [`prompts.py`](src/policy_rag/prompts.py) `calc_v2`, [`calculator/engine.py`](src/policy_rag/calculator/engine.py)).
+  The run with step 4 scored 49/80 against 51/80 (critical errors 6 to 2). When the engine answered a table question
+  it was right 26 times in 33; the losses came from the reading before it. Each fix below is general and comes from
+  what the run's records show:
+  - *Routing* (prompt `calc_v2`, now in v37.yaml). `calc_v1` called text-only questions those "the policy's text
+    answers", and the model sent 10 of the 55 table questions to text only, by where it thought the answer is
+    written (the v3.6 SQL step, shown the tables, sent none). `calc_v2` decides by what is asked: calculate when any
+    part of the question asks for one of the kinds, as the answer gets the policy's text as well. `calc_v1` is kept.
+  - *Ask the model once before the person.* The model left out ages the question states, and the person was asked
+    for them. A reply that would ask the person is now sent back once; a reply that keeps the detail out is accepted
+    and the person is asked (the last reply allowed asks at once).
+  - *Sent-back replies name both fixes.* Messages said only "copy the words exactly", and the model kept, for three
+    replies, a detail the question does not state (and the words of one item of a list). Every problem now also
+    says the item's own words, or leave the detail out.
+  - *Tiers.* A tier written as a place ("a Tier 1 town") was looked up as an unlisted place and sent back to be read
+    in the other tier, and one block showed the other tier's premiums. It is now read as a stated tier. A listed
+    place read in another tier gets a correction line. Only the person asking is "self": one person at two ages is
+    sent back to be given as an age range, which the engine compares.
+  - *The block states only figures it uses.* An age in part years named the next row's premium, and that figure
+    reached the person when the answer was replaced by the block (a critical error). The note now names no other
+    row; a person under the minimum age is said to be under it.
+  - *The run file keeps every reply* of the extraction call with its thinking (`sql.replies`), so a reading can be
+    checked against what the model wrote.
+
+  Replayed on the run's recorded readings with the real rule file and tables (no model calls): the old code gives
+  the recorded block or question for all 43 answered or asked questions but the two kept after a send-back (the
+  replay sends nothing back); the new code changes five of them, each as intended. Whether the model now reads the
+  questions better is not measured yet: the core-80 calc stage is run again (notebook stage `calc2`) and judged by
+  the same four checks.
+
 ## Unreleased: v3.6, system fixes from the core-80 review
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),

@@ -341,6 +341,54 @@ QUESTION: {question}
 {attempts}JSON:""",
 }
 
+# v2 (after the core-80 calc run): calc_v1 said text_only questions are those "the policy's text answers", and the
+# model chose text_only for 10 of the 55 table questions, by where it thought the answer is written (several of its
+# reasons even say the text does not have it), and for questions with a table part and a text part. calc_v2 decides
+# by what is asked: calculate when any part asks for one of the kinds (the answer gets the policy's text as well).
+# It also says that a tier without a place is a tier, not a place, how to give one person at several ages, and how
+# to copy the words of one item of a list. The rest is calc_v1's, word for word.
+CALC_TEMPLATES["calc_v2"] = CALC_TEMPLATES["calc_v1"].replace(
+    """{{"action": "calculate", "asked": "<kind>", <the details below>}}
+    when the question asks for one of these kinds:""",
+    """{{"action": "calculate", "asked": "<kind>", <the details below>}}
+    when any part of the question asks for one of these kinds:""",
+).replace(
+    """{{"action": "text_only", "reason": "<why>"}}
+    for any other question (waiting periods, exclusions, claims, definitions, how a benefit works, ...): the
+    policy's text answers those.
+""",
+    """{{"action": "text_only", "reason": "<what the question asks, and why that is none of the kinds>"}}
+    only when no part of the question asks for one of the kinds above (for example a question only about a waiting
+    period, an exclusion, a claim or a definition).
+Decide by what the QUESTION asks, not by where you think the answer is written: the calculator holds the policy's
+printed tables and rules for these kinds, and the answer is written with the policy's text as well. So reply
+calculate whenever one part of the question asks for one of the kinds, even if another part asks something else;
+"asked" is the kind of that part.
+""",
+).replace(
+    """- "places": [{{"value": "<where an insured person lives: the listed name, or the question's own name for a place
+  not listed>", "tier": <the tier of that place>, "words": "..."}}]. Only places where someone lives.
+- "tiers": [{{"value": <a tier number>, "words": "..."}}]. Only a tier the question itself states.""",
+    """- "places": [{{"value": "<where an insured person lives: the listed name, or the question's own name for a place
+  not listed>", "tier": <the tier of that place>, "words": "..."}}]. Only places where someone lives; a tier
+  without a place ("a Tier 2 city") is not a place: give it in "tiers".
+- "tiers": [{{"value": <a tier number>, "words": "..."}}]. Only a tier the question itself states.""",
+).replace(
+    """- "age_range": {{"from": <years>, "to": <years>, "words": "..."}} when the question asks about a range of ages.""",
+    """- "age_range": {{"from": <years>, "to": <years>, "words": "..."}} when the question asks about a range of ages,
+  or about one person at different ages (then give that person in "people" without an age, or not at all).""",
+).replace(
+    """Every value comes with "words": the QUESTION's own words for it, copied exactly as written there (spelling
+mistakes, number words and short forms included), and only those words.""",
+    """Every value comes with "words": the QUESTION's own words for it, copied exactly as written there (spelling
+mistakes, number words and short forms included), and only those words. For one item of a list that shares its
+words ("ages 3, 9 and 41"), copy only that item's own words ("9").""",
+)
+assert CALC_TEMPLATES["calc_v2"].count("any part of the question") == 1 and "a Tier 2 city" in \
+    CALC_TEMPLATES["calc_v2"] and "one person at different ages" in CALC_TEMPLATES["calc_v2"] and \
+    'copy only that item' in CALC_TEMPLATES["calc_v2"] and "policy's text answers those" not in \
+    CALC_TEMPLATES["calc_v2"]
+
 
 def build_calc_prompt(question: str, card: str, template: str = "calc_v1", attempts=()) -> str:
     """The calculator's extraction prompt. ``attempts``: [(earlier reply, why it could not be used), ...]."""

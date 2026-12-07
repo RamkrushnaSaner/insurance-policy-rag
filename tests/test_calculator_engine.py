@@ -74,10 +74,22 @@ def test_an_age_finds_its_row_and_the_open_top_row(calc, zenith):
     assert "age 70 (row >=63*)" in r.block and inr(premium("Zenith Care", 2, ">=63*", 1000000)) in r.block
 
 
-def test_an_age_in_part_years_uses_completed_years_and_names_the_next_row(calc, zenith):
+def test_an_age_in_part_years_uses_completed_years_and_prints_no_other_row(calc, zenith):
+    # the core-80 calc run: the block named the next row's premium, and that figure reached the person (a wrong row)
     r = run(calc, zenith, **care(people=[{"age": "2.5", "relation": "Son"}]))
-    assert "age 2.5 (row 2)" in r.block
-    assert f"the row for age 3 prints {inr(premium('Zenith Care', 2, '3', 1000000))}" in r.block
+    assert "age 2.5 (row 2)" in r.block and "counted in completed years (row 2); the policy does not say how part " \
+        "years count." in r.block
+    assert inr(premium('Zenith Care', 2, '3', 1000000)) not in r.block
+    assert Decimal(premium('Zenith Care', 2, '3', 1000000)) not in r.figures
+
+
+def test_a_listed_place_read_in_another_tier_is_corrected(calc, zenith):
+    r = run(calc, zenith, **care(tiers=[], places=[{"name": "Beta Town", "tier_read": 2}], people=[{"age": 31}]))
+    assert r.status == "answer" and inr(premium("Zenith Care", 1, "31", 1000000)) in r.block
+    assert "Correction: Beta Town was read as Tier 2, but the policy lists Beta Town in Tier 1 (Section 14), so " \
+           "Tier 1 applies." in r.block
+    r = run(calc, zenith, **care(tiers=[], places=[{"name": "Beta Town", "tier_read": 1}], people=[{"age": 31}]))
+    assert "Correction" not in r.block
 
 
 # ---------------------------------------------------------------------------------------- 2. fill or ask

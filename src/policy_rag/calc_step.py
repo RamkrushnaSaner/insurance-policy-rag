@@ -9,9 +9,12 @@
    (digits or number words, lakh and crore, months). A reply that fails is sent back with every problem found, up
    to ``max_retries`` times. Two readings rest on the model's knowledge, which code does not have: a listed place
    read from other words (an old name), and an unlisted place read into Tier 1. These are sent back once with the
-   policy's rule; a reply that keeps them is accepted, and a note in the answer states the assumption.
+   policy's rule; a reply that keeps them is accepted, and a note in the answer states the assumption. A sent-back
+   reply ends with both fixes for a problem code is sure of: the QUESTION's own words, or leaving the detail out.
+   A tier written as a place ("a Tier 1 city") is read as a stated tier, and only the person asking is "self".
 3. The engine (calculator/engine.py) applies the rule file to the printed tables: the result block, or a question
-   for the person when a detail is missing (``ask``).
+   for the person when a detail is missing (``ask``). Before the person is asked, the reply is sent back once (the
+   question may state the detail); a reply that keeps it out is accepted, and the person is asked.
 4. In the pipeline the block is the first context passage; it carries its own instruction to explain and not
    recompute, so the answer prompt is unchanged (and cached answers to policy-text questions stay valid). An answer
    with a figure that is in neither the context nor the question is replaced by the block written out plainly
@@ -36,6 +39,11 @@ STATUSES = ("skipped", "answered", "ask", "text_only", "failed")
 STATED_CONDITIONS = ("online_purchase", "no_intermediary", "group_employee", "other_retail_policy",
                      "based_abroad_whole_year")
 LABEL = "[Policy calculator]"
+# the end of a reply sent back for a problem code is sure of: it names both fixes, as calc_v1's messages named only one
+# ("copy the words exactly") and the model kept a detail the question does not state for three replies
+LEAVE_OUT = ("Give only what the QUESTION states: copy its own words for each detail, and leave out any detail it "
+             "does not state")
+ASK_KEY = "ask"                     # a reply that would ask the person is sent back once (CalcStep.run)
 
 
 class CalcProblem(ValueError):
@@ -94,6 +102,7 @@ class DetailsReader:
         self.plan_forms = self._plan_forms(rules.plans)
         tier = rules.get("tier.by_city")
         self.tiers = {int(t): list(p) for t, p in tier["tiers"].items()} if tier is not None else {}
+        self.tier_numbers = set(self.tiers) | ({int(tier["rest"])} if tier is not None else set())
 
     @staticmethod
     def _plan_forms(plans: Sequence[str]) -> Dict[str, List[str]]:
@@ -130,7 +139,9 @@ class DetailsReader:
                 hard.append(f'{what}: give the QUESTION\'s own words for it in "words"')
                 return None
             if not quoted(w):
-                hard.append(f"{what}: the words {w!r} are not in the QUESTION; copy them exactly as written there")
+                hard.append(f"{what}: the words {w!r} are not in the QUESTION; copy them exactly as written there (for "
+                            f"one item of a list that shares its words, only that item's own words), or leave this "
+                            f"detail out if the QUESTION does not state it")
                 return None
             if detail:
                 words_by.setdefault(detail, []).append(w)
@@ -184,7 +195,7 @@ class DetailsReader:
                                     + ". Give the plan the words name; if they do name it, keep it."))
         data["plans"] = plans
 
-        places = []
+        places, tier_phrases = [], []
         for i, item in enumerate(entries("places")):
             value, w = str(item.get("value") or "").strip(), words_of(item, f"places[{i}]")
             tier = item.get("tier")
@@ -192,6 +203,13 @@ class DetailsReader:
                 hard.append(f'places[{i}]: give the place in "value"')
                 continue
             listed = self.calculator._listed_tier(value, self.tiers) if self.tiers else None
+            named = re.search(r"\btier (\d+)\b", _plain(value))
+            if listed is None and named and int(named.group(1)) in self.tier_numbers:
+                # a tier written as a place ("a Tier 1 city"): it is a tier the question states, not a place to look up
+                # in the policy's list (which would read it as an unlisted place, in the other tier)
+                if w:
+                    tier_phrases.append({"value": int(named.group(1)), "words": w})
+                continue
             if w and listed is not None:
                 forms = {value: [value] + re.findall(r"\((.*?)\)", value) + [re.sub(r"\s*\(.*?\)", "", value)]}
                 if names_value(w, forms)[1] != value:
@@ -216,6 +234,7 @@ class DetailsReader:
             w = words_of(item, f"tiers[{i}]")
             numbers_agree(item.get("value"), w, f"tiers[{i}]")
             tiers.append(item.get("value"))
+        tiers += [t["value"] for t in tier_phrases if t["value"] not in tiers]
         data["tiers"] = tiers
 
         people = []
@@ -232,6 +251,10 @@ class DetailsReader:
                     hard.append(f"people[{i}]: the words {w!r} give age {' or '.join(map(str, sorted(got)))}, not "
                                 f"{age}")
             people.append({"age": age, "relation": rel, "words": w or ""})
+        selves = sum(1 for p in people if str(p["relation"] or "").strip().lower() == "self")
+        if selves > 1:
+            hard.append(f'people: {selves} people are "self", but only the person asking is "self". For one person '
+                        f'at different ages, give "age_range" instead of one person for each age')
         data["people"] = people
 
         rng = single("age_range")
@@ -298,7 +321,10 @@ class DetailsReader:
             hard.append(str(e))
             details = None
         if hard or soft:
-            raise CalcProblem("; ".join(hard + [m for _, m in soft]), keys=[k for k, _ in soft])
+            # every hard problem has two fixes: the QUESTION's own words, or leaving out a detail it does not state
+            end = [LEAVE_OUT] if hard else []
+            raise CalcProblem("; ".join(hard + [m for _, m in soft]) + "".join(f". {e}" for e in end),
+                              keys=[k for k, _ in soft])
         return details, notes
 
 
@@ -358,7 +384,11 @@ class CalcOutcome:
                 "sent_back": sum(1 for a in self.attempts if a.get("problem")),
                 "problems": [a["problem"] for a in self.attempts if a.get("problem")],
                 "question_check": [a["problem"] for a in self.attempts if a.get("problem")],
-                "rules_sha256": self.rules_sha256}
+                "rules_sha256": self.rules_sha256,
+                # every reply as written, with its thinking (the run files are private): what the model read, and why
+                "replies": [{k: a.get(k) for k in ("attempt", "action", "reply", "thinking", "think_tokens",
+                                                   "answer_tokens", "thinking_forced", "hit_limit", "seconds",
+                                                   "from_cache", "problem")} for a in self.attempts]}
 
     def to_dict(self) -> dict:
         return {**self.summary(), "question": self.question, "block": self.block(), "attempts": self.attempts}
@@ -416,9 +446,10 @@ class CalcStep:
             prompt = build_calc_prompt(question, self.card_text, self.cfg.template, failed)
             rec = self.answerer.answer(prompt, label="calc", max_new_tokens=self.cfg.max_new_tokens)
             reply = rec.get("answer") or ""
-            att = {"attempt": n + 1, "key": rec.get("key"), "reply": reply, "from_cache": rec.get("from_cache"),
-                   "think_tokens": rec.get("think_tokens"), "answer_tokens": rec.get("answer_tokens"),
-                   "seconds": rec.get("seconds")}
+            att = {"attempt": n + 1, "key": rec.get("key"), "reply": reply, "thinking": rec.get("thinking") or "",
+                   "from_cache": rec.get("from_cache"), "think_tokens": rec.get("think_tokens"),
+                   "answer_tokens": rec.get("answer_tokens"), "thinking_forced": rec.get("thinking_forced"),
+                   "hit_limit": rec.get("hit_limit"), "seconds": rec.get("seconds")}
             out.attempts.append(att)
             try:
                 obj = parse_reply(reply)
@@ -431,6 +462,12 @@ class CalcStep:
                 result: Result = self.calculator.calculate(details, insisted)
                 if result.status == "send_back":
                     raise CalcProblem("; ".join(m for _, m in result.problems), keys=[k for k, _ in result.problems])
+                if result.status == "ask" and ASK_KEY not in insisted and n < self.cfg.max_retries:
+                    # before asking the person, the reply goes back once: the question may state the missing detail
+                    # (in the core-80 calc run the model left out ages the question gave, and the person was asked)
+                    raise CalcProblem(f"the calculator would have to ask the person: {result.ask} If the QUESTION "
+                                      f"states this, add it with the QUESTION's own words; if it does not, send the "
+                                      f"same reply again", keys=[ASK_KEY])
             except CalcProblem as e:
                 att["problem"] = str(e)
                 insisted.update(e.keys)
