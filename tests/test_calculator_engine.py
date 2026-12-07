@@ -274,6 +274,29 @@ def test_a_percentage_is_given_from_both_sides(calc, zenith):
     assert f"age 34 ({inr(b)}) is {up}% more than age 30 ({inr(a)}); age 30 is {down}% less than age 34" in r.block
 
 
+def test_a_compared_range_of_ages_prints_only_its_two_ends(calc, zenith):
+    r = run(calc, zenith, **care(compare="difference", age_range=[20, 50]))
+    a, b = premium("Zenith Care", 2, "20", 1000000), premium("Zenith Care", 2, "50", 1000000)
+    assert "Compared: the two ends of the range, ages 20 and 50." in r.block
+    assert f"age 50 is {inr(b - a)} more than age 20" in r.block
+    assert "row 21" not in r.block and inr(premium("Zenith Care", 2, "35", 1000000)) not in r.block
+
+
+def test_a_range_of_ages_is_listed_within_the_limit(calc, zenith):
+    # the calc2 run: a range over every printed age was listed in full, and the block was too long to grade
+    r = run(calc, zenith, **care(compare="lowest", age_range=[0, 60]))
+    assert r.status == "ask" and "ages 0 to 60 would give 61 figures, more than 8" in r.ask
+    r = run(calc, zenith, **care(age_range=[30, 37]))                      # 8 ages: listed
+    assert r.status == "answer" and "Case 8: age 37" in r.block
+
+
+def test_the_minimum_age_note_says_younger_only_for_a_part_year_age(calc, zenith):
+    r = run(calc, zenith, **care(people=[{"age": "0.2", "relation": "Son"}]))          # about 73 days
+    assert "Section 1 covers insured persons from 91 days of age; this person is younger than 91 days." in r.block
+    r = run(calc, zenith, **care(people=[{"age": 0, "relation": "Son"}]))     # row 0 holds ages over 91 days too
+    assert "Section 1 covers insured persons from 91 days of age." in r.block and "younger" not in r.block
+
+
 def test_lowest_and_highest_name_the_case(calc, zenith):
     r = run(calc, zenith, **care(compare="highest", plans=["Zenith Care", "Zenith Care Plus"], people=[{"age": 31}]))
     assert f"highest is Zenith Care Plus at {inr(premium('Zenith Care Plus', 2, '31', 1000000))}" in r.block

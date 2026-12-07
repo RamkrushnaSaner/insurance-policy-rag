@@ -75,8 +75,14 @@ class HHEMGrounder:
                     raise
                 free_gpu()
                 for pr in part:
-                    with torch.no_grad():
-                        out.append(float(self.model.predict([pr])[0]))
+                    try:
+                        with torch.no_grad():
+                            out.append(float(self.model.predict([pr])[0]))
+                    except Exception as e2:            # too long even alone: left unscored, and the run goes on
+                        if not is_oom(e2):
+                            raise
+                        free_gpu()
+                        out.append(None)
         return out
 
     def ground_record(self, rec: dict) -> dict:
@@ -89,12 +95,20 @@ class HHEMGrounder:
         if not units:
             rec["grounding"] = {"units": 0, "supported": None, "groundedness": None, "hallucinated": False}
             return rec
-        sc = self.scores([(rec["context"], u) for u in units])
+        scored = [(u, s) for u, s in zip(units, self.scores([(rec["context"], u) for u in units])) if s is not None]
+        missed = len(units) - len(scored)              # sentences the model could not score (out of GPU memory)
+        if not scored:
+            rec["grounding"] = {"units": len(units), "supported": None, "groundedness": None, "hallucinated": False,
+                                "not_scored": missed}
+            return rec
+        units, sc = [u for u, _ in scored], [s for _, s in scored]
         thr, worst = self.threshold, int(np.argmin(sc))
         rec["grounding"] = {"units": len(units), "supported": sum(s >= thr for s in sc),
                             "groundedness": sum(s >= thr for s in sc) / len(units), "hallucinated": any(s < thr for s in sc),
                             "weakest": units[worst][:200], "weakest_score": round(sc[worst], 3),
                             "unsupported": [u[:160] for u, s in zip(units, sc) if s < thr][:5]}
+        if missed:
+            rec["grounding"]["not_scored"] = missed
         return rec
 
     def ground_run(self, run: dict, log=print, label: str = "") -> int:

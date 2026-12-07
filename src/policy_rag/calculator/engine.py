@@ -326,9 +326,13 @@ class Calculator:
         if rates is None:
             b.lines.append("The policy prints no premiums.")
             return None
+        ends = False
         if d.age_range:
             people = [Person(None, d.people[0].relation if d.people else None)]
             age_axis = _Axis("age", list(range(d.age_range[0], d.age_range[1] + 1)))
+            if d.compare in ("difference", "percentage") and len(age_axis.values) > 2:
+                # only the two ends are compared (_compare): the rows between them are not needed
+                age_axis, ends = _Axis("age", [age_axis.values[0], age_axis.values[-1]]), True
         else:
             if not d.people or any(p.age is None for p in d.people):
                 return ("Premiums are printed by age: the age of each person to be insured is needed "
@@ -352,7 +356,15 @@ class Calculator:
         cases = self._cases(axes)
         if cases is None:
             return self._ask_for(axes, "a premium")
+        if age_axis and len(cases) > self.max_listed:
+            # a range of ages is listed within the same limit as any other detail: the block is never shortened
+            # later, and a range over every printed age made a block too long for the grader's model (calc2 run)
+            return (f"Premiums are printed for each age: ages {d.age_range[0]} to {d.age_range[1]} would give "
+                    f"{len(cases)} figures, more than {self.max_listed}; the ages wanted are needed (at most "
+                    f"{self.max_listed} figures).")
         self._listed_lines(axes, b)
+        if ends:
+            b.lines.append(f"Compared: the two ends of the range, ages {age_axis.values[0]} and {age_axis.values[-1]}.")
         outs = []
         for case in cases:
             if not self._si_fits(case, d, rates):
@@ -479,8 +491,10 @@ class Calculator:
             row = max(opens)[1] if opens else None
         entry = self.rules.get("age.entry")
         if entry and age * DAYS < Decimal(entry["insured_age"]["from_days"]):
-            notes.append(f"{src(entry.section)} covers insured persons from {entry['insured_age']['from_days']} "
-                         f"days of age; this person is younger than {entry['insured_age']['from_days']} days.")
+            text = f"{src(entry.section)} covers insured persons from {entry['insured_age']['from_days']} days of age"
+            # a part-year age is the person's own age; a whole year (row 0) holds ages both under and over the minimum
+            notes.append(text + (f"; this person is younger than {entry['insured_age']['from_days']} days."
+                                 if age != int(age) else "."))
         if row is None:
             return None, notes
         mark = self.rules.get("age.row")

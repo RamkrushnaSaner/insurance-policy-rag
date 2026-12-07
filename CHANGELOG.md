@@ -71,9 +71,17 @@
     sent back to be given as an age range, which the engine compares.
   - *The block states only figures it uses.* An age in part years named the next row's premium, and that figure
     reached the person when the answer was replaced by the block (a critical error). The note now names no other
-    row; a person under the minimum age is said to be under it.
+    row; a person whose age in part years is under the minimum age is said to be under it.
   - *The run file keeps every reply* of the extraction call with its thinking (`sql.replies`), so a reading can be
     checked against what the model wrote.
+  - *A range of ages is listed within the same limit* as any other detail (`calculator.max_listed`). It was the one
+    detail listed without it, and the first `calc2` attempt stopped while grading batch 1: the groundedness model
+    ran out of GPU memory on one context of about 8,500 of its tokens, four times the longest before (a range over
+    every printed age lists a premium per age: 17,500 characters for ages 0 to 99). A range compared by difference
+    or percentage now shows only its two ends, the rows compared; a longer range otherwise is asked to be narrowed.
+  - *Grading goes on when one sentence cannot be scored* ([`evaluation/grounding.py`](src/policy_rag/evaluation/grounding.py)):
+    a sentence the groundedness model runs out of memory on even alone is left unscored (`grounding.not_scored`),
+    instead of stopping the batch. Groundedness is a reported measure only; pass and critical verdicts do not use it.
 
   Replayed on the run's recorded readings with the real rule file and tables (no model calls): the old code gives
   the recorded block or question for all 43 answered or asked questions but the two kept after a send-back (the
