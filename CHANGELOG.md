@@ -36,6 +36,59 @@
   including both premium illustrations of Section 15 to the rupee. Nothing calls the engine yet: no change to the
   system.
 
+- **The calculator in the pipeline** ([`calc_step.py`](src/policy_rag/calc_step.py),
+  [`configs/experiments/v37.yaml`](configs/experiments/v37.yaml)). Step 4 of the calculator: under v37.yaml it takes
+  the SQL step's place and keeps its exits. Every question gets one extraction call (prompt `calc_v1`): the model
+  says what the question asks (a premium, a discount, a check-up limit, a benefit of a plan, eligibility, or
+  `text_only`) and copies the details it states, each with the question's own words; it writes no SQL and no
+  figure. Code checks that reading as the v3.6 reading check does (the words are the question's, a plan or a listed
+  place is the one the words name, the numbers are the ones the words state) and sends a reply back with every
+  problem found; a listed place read from other words, or an unlisted place read into Tier 1, is sent back once and
+  accepted with a note when kept. The engine's result block is the first context passage and carries its own
+  instruction to explain and not recompute, so the answer prompt is unchanged and cached answers to policy-text
+  questions are reused. An answer with a figure that is in neither the block nor the question is replaced by the
+  block written out plainly. At start-up the rule file is checked against the policy's words in the database. The
+  printed tables are read with the app login (no SQL login needed). v36.yaml is unchanged.
+
+- **Calculator fix round 1, from the core-80 calc run** ([`calc_step.py`](src/policy_rag/calc_step.py),
+  [`prompts.py`](src/policy_rag/prompts.py) `calc_v2`, [`calculator/engine.py`](src/policy_rag/calculator/engine.py)).
+  The run with step 4 scored 49/80 against 51/80 (critical errors 6 to 2). When the engine answered a table question
+  it was right 26 times in 33; the losses came from the reading before it. Each fix below is general and comes from
+  what the run's records show:
+  - *Routing* (prompt `calc_v2`, now in v37.yaml). `calc_v1` called text-only questions those "the policy's text
+    answers", and the model sent 10 of the 55 table questions to text only, by where it thought the answer is
+    written (the v3.6 SQL step, shown the tables, sent none). `calc_v2` decides by what is asked: calculate when any
+    part of the question asks for one of the kinds, as the answer gets the policy's text as well. `calc_v1` is kept.
+  - *Ask the model once before the person.* The model left out ages the question states, and the person was asked
+    for them. A reply that would ask the person is now sent back once; a reply that keeps the detail out is accepted
+    and the person is asked (the last reply allowed asks at once).
+  - *Sent-back replies name both fixes.* Messages said only "copy the words exactly", and the model kept, for three
+    replies, a detail the question does not state (and the words of one item of a list). Every problem now also
+    says the item's own words, or leave the detail out.
+  - *Tiers.* A tier written as a place ("a Tier 1 town") was looked up as an unlisted place and sent back to be read
+    in the other tier, and one block showed the other tier's premiums. It is now read as a stated tier. A listed
+    place read in another tier gets a correction line. Only the person asking is "self": one person at two ages is
+    sent back to be given as an age range, which the engine compares.
+  - *The block states only figures it uses.* An age in part years named the next row's premium, and that figure
+    reached the person when the answer was replaced by the block (a critical error). The note now names no other
+    row; a person whose age in part years is under the minimum age is said to be under it.
+  - *The run file keeps every reply* of the extraction call with its thinking (`sql.replies`), so a reading can be
+    checked against what the model wrote.
+  - *A range of ages is listed within the same limit* as any other detail (`calculator.max_listed`). It was the one
+    detail listed without it, and the first `calc2` attempt stopped while grading batch 1: the groundedness model
+    ran out of GPU memory on one context of about 8,500 of its tokens, four times the longest before (a range over
+    every printed age lists a premium per age: 17,500 characters for ages 0 to 99). A range compared by difference
+    or percentage now shows only its two ends, the rows compared; a longer range otherwise is asked to be narrowed.
+  - *Grading goes on when one sentence cannot be scored* ([`evaluation/grounding.py`](src/policy_rag/evaluation/grounding.py)):
+    a sentence the groundedness model runs out of memory on even alone is left unscored (`grounding.not_scored`),
+    instead of stopping the batch. Groundedness is a reported measure only; pass and critical verdicts do not use it.
+
+  Replayed on the run's recorded readings with the real rule file and tables (no model calls): the old code gives
+  the recorded block or question for all 43 answered or asked questions but the two kept after a send-back (the
+  replay sends nothing back); the new code changes five of them, each as intended. Whether the model now reads the
+  questions better is not measured yet: the core-80 calc stage is run again (notebook stage `calc2`) and judged by
+  the same four checks.
+
 ## Unreleased: v3.6, system fixes from the core-80 review
 
 - **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),
