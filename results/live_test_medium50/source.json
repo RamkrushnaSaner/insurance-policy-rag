@@ -1,0 +1,113 @@
+{
+ "exported_with": "scripts/export_live_test.py",
+ "notebook": "notebooks/live_system_test_medium50.ipynb",
+ "system": {
+  "commit": "9721f35e2c90c98eef1b8a1c6160a2dbea38c15f",
+  "config": "configs/experiments/v36.yaml",
+  "config_fingerprint": "52c4d58c9525"
+ },
+ "testset": {
+  "name": "optima_secure_medium50_v1_pipeline",
+  "version": "ecdb6587c0",
+  "questions": 50,
+  "in_repository": false
+ },
+ "chunk_sha256": "c581c3e72d9ba7fd3fcdda47e188e30b16733abddb83b911736f37d265305e11",
+ "models": {
+  "embed": "Qwen/Qwen3-Embedding-0.6B",
+  "reranker": "BAAI/bge-reranker-v2-m3",
+  "llm": "Qwen/Qwen3-8B",
+  "llm_precision": "4-bit NF4",
+  "enable_thinking": true,
+  "decoding": {
+   "do_sample": true,
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20
+  },
+  "embed_revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+  "reranker_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "llm_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "dense_store": {
+   "model_key": "qwen3-embedding-0.6b@97b0c614be4d:fp16:1024",
+   "model": "Qwen/Qwen3-Embedding-0.6B",
+   "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+   "loaded_revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+   "revision_checked": true,
+   "dim": 1024,
+   "dtype": "float16",
+   "query_instruction": "Instruct: Given a question about a health insurance policy, retrieve the passages that answer it\nQuery:",
+   "chunks": 187,
+   "versions": {
+    "optima-secure": {
+     "version_id": 3,
+     "version_label": "v3.5 tables-as-sql (2026-11-16)"
+    }
+   }
+  },
+  "sql": {
+   "template": "sql_v3",
+   "gate_similarity": 0.678,
+   "card_sha256": "01440c164515816277e430c5980212496d3f862524058f42d1efa74a726d0f74",
+   "on_unsupported_figures": "rows"
+  }
+ },
+ "environment": {
+  "gpu": "Tesla T4",
+  "python": "3.13.16",
+  "packages": {
+   "torch": "2.14.1+cu130",
+   "transformers": "5.20.1",
+   "sentence-transformers": "5.7.0",
+   "bitsandbytes": "0.50.2",
+   "accelerate": "1.15.0",
+   "faiss-cpu": "1.16.1",
+   "rank-bm25": "0.2.2",
+   "langgraph": "1.2.25",
+   "numpy": "2.4.6",
+   "pandas": "2.2.3"
+  }
+ },
+ "live_run": {
+  "first_answer": "2026-12-08T15:21:35",
+  "last_answer": "2026-12-08T16:40:55"
+ },
+ "graded": "2026-12-08T16:44:57",
+ "grounding_model": "vectara/hallucination_evaluation_model",
+ "grounding_revision": "de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8",
+ "database_fingerprint": {
+  "before": "2026-12-08T14:44:43",
+  "after": null,
+  "unchanged": null
+ },
+ "inputs": [
+  {
+   "file": "full_run/graded_records.json",
+   "sha256": "c0d9db912944009c2bb83e9363f1d947f1b047425e5ac6deab4e5fe10c409151"
+  },
+  {
+   "file": "full_run/live_answers.jsonl",
+   "sha256": "5901dfd059fe956117e32783185fc44c7f8e16b8791f6b6f1afd146cc8089182"
+  },
+  {
+   "file": "full_run/graded/run.json",
+   "sha256": "25fe30b4de6abb7135a8feef44adb618a8588013a54d9ecec47065752ed1cc22"
+  },
+  {
+   "file": "full_run/answer_cache.jsonl",
+   "sha256": "a29f5767078da9d5ff38dd33b6643b62819cbdd5582119dd2bfba4f95fb1702d"
+  },
+  {
+   "file": "full_run/fingerprint_before.json",
+   "sha256": "f7e60153e7f5dfc181a1e5255503dcbb2c9153e117b49cdc13164420c917fa48"
+  },
+  {
+   "file": "optima_secure_medium50_v1_pipeline.json",
+   "sha256": "d09295161a6c8452a63d01d2b6a1009050af49a712e2dba75e236337356b53e0"
+  },
+  {
+   "file": "optima_secure_medium50_v1_ground_truth.json",
+   "sha256": "864dba6767a0689c6f1db26dcaef2f5b1249a5eff0d674c648ca78f8f2e09ea2"
+  }
+ ]
+}

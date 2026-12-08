@@ -86,6 +86,7 @@ and per set.
 | 10 | R1 (a search card for every table row) against v3.4, fresh v3, graded by the checks | 94 vs 88 of 107; table questions 26 vs 18 (p = 0.02); the checks agreed with a person at kappa 0.52, below the 0.7 required | not adopted | [docs/experiments.md](docs/experiments.md#10-r1-table-cards-on-fresh-v3) |
 | 11 | R1 against v3.4, final round, fresh v4, the deciding answers judged by a person | table questions 24 vs 20 (6 fixed, 2 broken, p = 0.29); text 42 vs 40 | **not adopted: v3.4 stays**; the last decision | [docs/experiments.md](docs/experiments.md#11-final-round-r1-against-v34-on-fresh-v4) |
 | 12 | **Evaluation of v3.4 on every question set** | 255/329 = 77.5% on new questions; 101/113 on the development set | – | [results/final_evaluation/](results/final_evaluation/) |
+| 13 | **Live-system test: v3.6 (main) on 50 new medium questions** | 48/50 = 96.0% (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end (text 48 s, tables 145 s) | – (measurement only) | [results/live_test_medium50/](results/live_test_medium50/) |
 
 Experiment 2 corrected the checks before any of this. [docs/experiments.md](docs/experiments.md) explains each
 experiment (objective, method, result, limitations) and lists what has not been run or cannot be verified. Every
@@ -278,11 +279,13 @@ insurance-policy-rag/
 │   └── evaluation/        test set, checks, groundedness, runner, report, statistics, comparison
 ├── configs/               default.yaml (the baseline), experiments/ (v3.4 and the experiment configs), a two-policy template
 ├── testsets/              the 113-question development set, follow-up dialogues (44, plus 2 practice sets), 15 hard questions
-├── results/               published evidence, scores only: final_evaluation/ (v3.4 on every question set), and one
-│                          folder per earlier experiment (see results/README.md)
+├── results/               published evidence, scores only: final_evaluation/ (v3.4 on every question set),
+│                          live_test_medium50/ (the live v3.6 on 50 medium questions), and one folder per earlier
+│                          experiment (see results/README.md)
 ├── db/                    the Postgres + pgvector schema (migrations 001-003; no policy text)
-├── scripts/               export_results.py and export_final_evaluation.py: rebuild results/ from private run files
-├── notebooks/             Colab quick start
+├── scripts/               export_results.py, export_final_evaluation.py and export_live_test.py: rebuild results/ from
+│                          private run files
+├── notebooks/             Colab quick start; live_system_test_medium50.ipynb (tests the live system, read-only)
 ├── tests/                 352 tests with stand-in components and the published results (no GPU, no downloads;
 │                          45 of them need a Postgres, run in CI on one database at migration 002 and one at 003)
 ├── docs/                  final evaluation, how it works, evaluation method, experiments, adding a policy, extending

@@ -2,6 +2,20 @@
 
 ## Unreleased: v3.7, the policy calculator
 
+- **The live-system test and its first result** ([`notebooks/live_system_test_medium50.ipynb`](notebooks/live_system_test_medium50.ipynb),
+  [`scripts/export_live_test.py`](scripts/export_live_test.py), [`results/live_test_medium50/`](results/live_test_medium50/)).
+  A Colab notebook that tests the live system on a private question set:
+  - *Running:* it streams each question through the compiled pipeline and times every stage, then grades the same
+    answers with `Evaluation` and HHEM.
+  - *Reporting:* it reports answers, retrieval, the SQL step, time and failures.
+  - *Read-only:* it stops unless both database logins are read-only, and it fingerprints the database, the code and
+    the inputs before and after the run.
+
+  First result, v3.6 (`main` at `9721f35`) on 50 new medium questions: 48/50 fully correct (95% CI 87–99%), with
+  text 28/30, tables 20/20 and no critical error. The median time is 74.6 s per question end to end. The two failures,
+  read one by one: a key too narrow for a correct answer, and a wrong section number in an otherwise right answer.
+  Measurement only: no change to the system.
+
 - **Grader: bold markers no longer hide a refusal** ([`evaluation/checks.py`](src/policy_rag/evaluation/checks.py),
   `plain_md`). An answer such as "the premium is **not specified** in the provided policy text" was not read as a
   refusal, because the bold markers broke the pattern; when it also quoted the figure, it passed. The refusal, hedge

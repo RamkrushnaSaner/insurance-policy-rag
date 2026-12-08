@@ -28,6 +28,7 @@ this large between two systems if they were really equally good, counting only t
 | 10 | [R1: table cards, on fresh v3](#10-r1-table-cards-on-fresh-v3) | 12–13 Nov 2026 | 94 vs 88 of 107 fully correct; table questions 26 vs 18 (9 fixed, 1 broken, p = 0.02); checks against a person: kappa 0.52 (rule: ≥ 0.7) | not adopted: the check on the checks failed | this page |
 | 11 | [Final round: R1 against v3.4, on fresh v4](#11-final-round-r1-against-v34-on-fresh-v4) | 13–15 Nov 2026 | table questions judged by a person 24 vs 20 (6 fixed, 2 broken, p = 0.29); text 42 vs 40; declines 8/8 for both | **not adopted: v3.4 stays**; the last decision | this page |
 | 12 | [Evaluation of v3.4 on every question set](#12-evaluation-of-v34-on-every-question-set) | 15 Nov 2026 | 255/329 = 77.5% fully correct on new questions (95% CI 73–82%); 101/113 on the development set | – (no change) | [`results/final_evaluation/`](../results/final_evaluation/) |
+| 13 | [Live-system test: v3.6 on 50 medium questions](#13-live-system-test-v36-on-50-medium-questions) | 8 Dec 2026 | 48/50 = 96.0% fully correct (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end | – (measurement only) | [`results/live_test_medium50/`](../results/live_test_medium50/) |
 
 ## 1. Baseline
 
@@ -283,6 +284,40 @@ used. The failures left in both systems are in context selection and in the answ
 - **Evidence.** [`results/final_evaluation/`](../results/final_evaluation/) (a row per question and set, a
   scorecard, the reading of the failures, the sha256 of every input).
 - **Reproduce.** `scripts/export_final_evaluation.py` with the private run files (command in the results folder).
+
+## 13. Live-system test: v3.6 on 50 medium questions
+
+- **Objective.** Measure the live system (`main` at `9721f35`,
+  [`configs/experiments/v36.yaml`](../configs/experiments/v36.yaml)) on new questions of medium difficulty: answer
+  quality, retrieval, the SQL step and the time per question end to end, without changing anything.
+- **Method.** [`notebooks/live_system_test_medium50.ipynb`](../notebooks/live_system_test_medium50.ipynb) on a Colab
+  T4.
+  - *The questions:* 50 written after v3.6, never tuned on: 30 text and 20 table questions, with no trick,
+    unanswerable or multi-step questions.
+  - *The run:* each question went through the compiled pipeline, streamed node by node so each stage was timed, with
+    an empty reply cache so every reply was generated.
+  - *The grading:* the same answers were graded by `Evaluation` with the replies reused from that cache, then HHEM
+    was scored.
+  - *Read-only:* both logins were confirmed read-only before the run, and the database was fingerprinted.
+- **Result.**
+  - **Accuracy:** 48/50 = 96.0% fully correct (95% CI 87–99%): text 28/30, tables 20/20. There were no critical
+    errors, refusals or gate refusals.
+  - **The two failures, read:** one correct answer whose wording the key did not accept, and one answer right on both
+    parts that cites a section number that does not exist.
+  - **Retrieval:** text search and context recall 1.00, MRR@10 1.00. The SQL step answered 20/20 table questions, 14
+    with its first reply, and read the expected values for all 20.
+  - **Time:** median 74.6 s per question (text 48.0 s, tables 144.8 s). The answer stage takes 58.7% of all time and
+    the SQL step 40.2%. Thinking reached its budget 5 times; peak GPU memory was 9.7 GB.
+- **Limitations.**
+  - *Precision and difficulty:* 50 questions give an interval of ±6–9 points, and the set measures medium questions
+    only.
+  - *The keys:* they were written by the AI assistant.
+  - *Not yet confirmed:* the fingerprint comparison after the run, because a chart bug stopped the notebook's step 9;
+    the bug is fixed.
+  - *Timing:* one run, one question at a time, on one GPU type.
+- **Evidence.** [`results/live_test_medium50/`](../results/live_test_medium50/) (a row per question, the sha256 of
+  every input).
+- **Reproduce.** `scripts/export_live_test.py` with the notebook's results folder (command in the results folder).
 
 ## Not run, or not verifiable
 
