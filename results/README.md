@@ -5,6 +5,7 @@ This folder is the evidence for every number in the [README](../README.md) and [
 quote the policy. Each folder has a `source.json` with the sha256 of the private files it was built from, and
 everything here can be rebuilt from them:
 - [`final_evaluation/`](final_evaluation/) with [`scripts/export_final_evaluation.py`](../scripts/export_final_evaluation.py);
+- [`live_test_medium50/`](live_test_medium50/) with [`scripts/export_live_test.py`](../scripts/export_live_test.py);
 - the other folders with [`scripts/export_results.py`](../scripts/export_results.py).
 
 [`tests/test_published_results.py`](../tests/test_published_results.py) recomputes the headline numbers from these
@@ -12,6 +13,7 @@ files on every push.
 
 | Experiment | Run date (Colab T4) | Result | Evidence |
 |---|---|---|---|
+| **Live-system test: v3.6 (`main` at `9721f35`, [`v36.yaml`](../configs/experiments/v36.yaml)) on 50 new medium questions** | 8 Dec 2026 | **48/50 = 96.0% fully correct** (95% CI 87–99%); median 74.6 s per question end to end | [`live_test_medium50/`](live_test_medium50/) |
 | **v3.4 on every question set** (final evaluation, no change to the system) | runs 9–14 Nov 2026; exported 15 Nov 2026 | **255/329 = 77.5% fully correct on new questions**; 101/113 on the development set | [`final_evaluation/`](final_evaluation/) |
 | Baseline: [`configs/default.yaml`](../configs/default.yaml) on the 113-question development set | answers 22 Oct 2026; re-measured 29 Oct 2026 | 79/88 fully correct on its test split, 97/113 overall | [`baseline/`](baseline/) |
 | Reproduction: package v3.3 re-running the baseline with the published answers | 27 Oct (twice), 29 Oct 2026 | identical answers, contexts and verdicts in all three sessions; 0 answers regenerated | [`reproduction/`](reproduction/) |
@@ -56,6 +58,8 @@ files on every push.
 | v3.4 on fresh v2 (answers of 5 Nov from the cache), 9 Nov 2026 | `E0_fresh_v2/run.json` | `ba01f04ce96c27b4` |
 | v3.4 on fresh v3, 13 Nov 2026 | `E0_fresh_v3/run.json` | `f9c1e8544c6fa7ab` |
 | v3.4 on fresh v4, 14 Nov 2026 | `E0_fresh_v4/run.json` | `1c34503b0fcd4e19` |
+| Live-system test, v3.6 on medium-50 (live run), 8 Dec 2026 | `live_test_medium50/full_run/live_answers.jsonl` | `5901dfd059fe9561` |
+| Live-system test, v3.6 on medium-50 (graded), 8 Dec 2026 | `live_test_medium50/full_run/graded_records.json` | `c0d9db912944009c` |
 
 To rebuild a folder from your own run (for example after `policy-rag evaluate --name baseline`):
 

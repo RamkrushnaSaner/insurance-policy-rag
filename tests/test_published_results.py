@@ -229,3 +229,49 @@ def test_final_evaluation_review_covers_every_answer_stage_failure():
     labels = f[f.person_label.fillna("") != ""].set_index("id").person_label
     for i, who in person.items():
         assert who == f"person (blind label: {labels[i]})", i
+
+
+def test_live_test_medium50():
+    pq = pd.read_csv(R / "live_test_medium50" / "per_question.csv")
+    assert len(pq) == 50 and pq.id.is_unique
+    assert counts(pq) == (48, 50)
+    lo, hi = wilson(48, 50)
+    assert (round(100 * lo), round(100 * hi)) == (87, 99)
+    groups = {g: counts(d) for g, d in pq.groupby("group")}
+    assert groups == {"text": (28, 30), "table": (20, 20)}
+    assert [round(100 * x) for x in wilson(28, 30)] == [79, 98] and [round(100 * x) for x in wilson(20, 20)] == [84, 100]
+    assert {w: counts(d) for w, d in pq.groupby("everyday_wording")} == {False: (27, 29), True: (21, 21)}
+    assert sorted(pq[~flag(pq.fully_correct)].id) == ["M26", "M27"]
+    assert (pq.critical.fillna("") == "").all() and not flag(pq.refused).any() and (pq.gate == "answer").all()
+    assert not flag(pq.error).any() and flag(pq.timed_fresh).all() and flag(pq.graded_answer_identical_to_live).all()
+    assert round(pq.key_fact_recall.mean(), 2) == 0.98
+
+    text, table = pq[pq.group == "text"], pq[pq.group == "table"]
+    assert (text.search_recall.mean(), text.context_recall.mean(), text.mrr10.mean()) == (1.0, 1.0, 1.0)
+    assert round(text.context_precision.mean(), 2) == 0.25 and round(text.key_facts_in_context.mean(), 3) == 0.989
+    assert (table.sql_status == "answered").all() and table.sql_replies.value_counts().to_dict() == {1: 14, 2: 5, 3: 1}
+    assert flag(table.expected_values_read).all() and (table.key_facts_in_context == 1).all()
+    fired = text[text.sql_replies > 0]
+    assert len(fired) == 3 and round(fired.sql_model_s.sum()) == 102
+
+    def p(x, q):
+        return round(float(x.quantile(q / 100, interpolation="linear")), 1)
+
+    for d, median, mean, p90, p95 in ((pq, 74.6, 96.3, 199.8, 214.8), (text, 48.0, 53.4, 78.2, 96.3),
+                                      (table, 144.8, 160.6, 218.1, 231.3)):
+        assert (round(d.seconds.median(), 1), round(d.seconds.mean(), 1), p(d.seconds, 90), p(d.seconds, 95)) == \
+            (median, mean, p90, p95)
+    total = pq.seconds.sum()
+    assert {c: round(100 * pq[c].fillna(0).sum() / total, 1) for c in ("answer_s", "sql_step_s", "search_s", "rerank_s")} \
+        == {"answer_s": 58.7, "sql_step_s": 40.2, "search_s": 0.5, "rerank_s": 0.6}
+    assert round(text.answer_s.median(), 1) == 44.2 and round(table.answer_s.median(), 1) == 60.7
+    assert round(table.sql_step_s.median(), 1) == 66.3
+    assert (round(table.sql_model_s.median(), 1), round(table.sql_model_s.mean(), 1)) == (65.9, 91.1)
+    assert round((pq.new_tokens / pq.answer_model_s).mean(), 1) == 11.7 and pq.think_tokens.median() == 418.5
+    assert int(flag(pq.thinking_forced).sum()) == 5 and flag(pq[flag(pq.thinking_forced)].fully_correct).all()
+    assert not flag(pq.hit_length_limit).any()
+    assert round(pq.peak_gpu_gb.max(), 1) == 9.7 and round(total / 3600, 2) == 1.34
+    assert round(3600 / pq.seconds.mean()) == 37
+    assert round(pq.groundedness_hhem.mean(), 2) == 0.76
+    flagged = pq[flag(pq.hhem_flagged)]
+    assert len(flagged) == 30 and int(flag(flagged.fully_correct).sum()) == 29
