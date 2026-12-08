@@ -4,40 +4,88 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-This system answers questions about a health insurance policy (HDFC ERGO **my:Optima Secure**) from the policy text
-only. It cites the sections it used. When the text does not cover a question, it replies *"Not specified in the
-provided policy text."* Everything runs on open models on a free Colab T4 GPU, with no API keys. The repository also
-holds the evaluation that measured the system, every experiment and the published results.
-
-There are two configurations:
-
-- **v3.4, adopted:** [`configs/experiments/qwen3_text_tables.yaml`](configs/experiments/qwen3_text_tables.yaml). It
-  searches with Qwen3 vectors stored in Postgres (pgvector) and answers table questions from typed tables with fixed
-  SQL. It needs a database; see [`db/`](db/).
-- **The baseline:** [`configs/default.yaml`](configs/default.yaml), which needs no database. It was the first published
-  system and is still the package default.
-
-**In progress: v3.5.** The numeric tables (premiums, check-up limits, deductible discounts) become SQL tables in their
-printed layout, queried with SQL that the answer model writes and code checks before a read-only login runs it; every
-other printed table becomes text chunks searched like the rest of the policy. It is being built step by step
-([`configs/experiments/v35.yaml`](configs/experiments/v35.yaml)) and is not evaluated or adopted yet ([how it works](docs/how_it_works.md#3c-the-sql-step-v35-in-progress),
-[CHANGELOG](CHANGELOG.md)). The project's own Neon database moved to v3.5's data on 16 November 2026; v3.4 needs a
-database with v3.4's data (migrations 001 and 002), which is kept on a snapshot branch of that database.
+This system answers questions about a health insurance policy (HDFC ERGO **my:Optima Secure**) from the policy only.
+It searches the policy text, reads the printed tables (premiums, check-up limits, deductible discounts) with SQL, and
+cites the sections it used. When the policy does not cover a question, it replies *"Not specified in the provided
+policy text."*; when a detail is missing (an age, a city), it asks for it. Everything runs on open models on a free
+Colab T4 GPU, with no API keys. The repository also holds the evaluation that measured every version, every experiment
+and the published results.
 
 > The answers come from a language model. They can be incomplete or wrong, so check them against the policy wording.
 > This project does not give insurance advice.
 
+## Status (December 2026)
+
+| | Configuration | State |
+|---|---|---|
+| **Current system: v3.6** | [`configs/experiments/v36.yaml`](configs/experiments/v36.yaml) on `main` | Used for every test since 4 December 2026. Not yet released as a version (the package version is still 3.4.1). Needs the database at migration 003 ([`db/`](db/)) |
+| In progress: v3.7, the policy calculator | pull request #26, [`configs/experiments/v37.yaml`](https://github.com/RamkrushnaSaner/insurance-policy-rag/blob/v3.7-calculator-step/configs/experiments/v37.yaml) on its branch | The rule file's format and check, and the engine, are on `main`, but not in the pipeline. In the pipeline (the pull request) it scored 49 and 50 of 80 against v3.6's 51 on the development set, so it is not merged |
+| Earlier: v3.4 | [`configs/experiments/qwen3_text_tables.yaml`](configs/experiments/qwen3_text_tables.yaml) | The last release (3.4.1), evaluated on 329 new questions. Needs a database with v3.4's data (migration 002), kept on a snapshot branch |
+| The baseline | [`configs/default.yaml`](configs/default.yaml) | The first published system and the package default. Needs no database |
+
+**What v3.6 is.**
+- **Search:** hybrid search over 187 text chunks, with Qwen3 vectors in Postgres (pgvector) plus BM25. Every printed
+  table that is not numeric is among these chunks, as text.
+- **The SQL step:** for questions about the three numeric tables, the answer model writes one SQL query. Code checks
+  the query and the model's reading of the question, and a read-only login runs it.
+- **The answer:** a cross-encoder reranks the passages, a relevance gate refuses when nothing relevant was found, and
+  Qwen3-8B answers in 4-bit, after thinking.
+
+[How it works](#how-it-works) has the details.
+
 ## Results
 
-**v3.4 answers 77.5% of new questions fully correctly** (255 of 329, 95% CI 73–82%). The questions come in four sets,
-written after the system was built and never used to tune it. On the 113 development questions, which every change
-was tuned or decided on, the same system scores 89.4%. An answer counts as **fully correct** when:
-- it contains every key fact;
-- it has no critical error (a wrong table value, a known false statement, another cover's rule, a figure that is not
-  in the context, a wrong yes/no);
-- it is not cut off.
+**v3.6 answers 48 of 50 new medium-difficulty questions fully correctly** (96%, 95% CI 87–99%), with no critical
+error. On 80 harder development questions it answers 51 (64%, 95% CI 53–73%). The development questions include
+traps, ambiguous questions and questions that need a table value and a rule together; the fixes of v3.6 were found
+on them.
 
-For a question the policy does not answer, it must say so at the start.
+An answer counts as **fully correct** when:
+- it contains every key fact;
+- it has no critical error (a wrong table value, a known false statement, the wrong yes/no, a figure that is not in
+  the context);
+- it is not refused, cut off or hedged.
+
+For a question the policy does not answer, it must say so; when the question leaves out a detail the answer needs,
+it must ask for it.
+
+| Question set | Questions | Written | Role for v3.6 | Fully correct | 95% CI | Critical errors |
+|---|---|---|---|---|---|---|
+| **Medium-50** ([results](results/live_test_medium50/)) | 50: 30 text, 20 table | 7–8 Dec 2026 | new, never tuned on | **48 (96.0%)**: text 28/30, table 20/20 | 87–99% | 0 |
+| **SQL set, core 80** ([results](results/core80_stages/)) | 80: 14 table lookups, 17 text rules, 22 traps, 11 table value + rule, 8 missing detail, 8 ambiguous | 24 Nov 2026 | development: v3.6's fixes were found on it | **51 (63.8%)** | 53–73% | 6 |
+
+**What works (v3.6).**
+- **Table lookups:**
+  - *Medium set:* 20 of 20 premium, check-up and deductible questions correct. The SQL step read the expected values
+    every time, 14 times with its first query.
+  - *Development set:* 13 of 14 table lookups correct.
+- **Finding text:** for all 30 text questions of the medium set, every evidence passage was found and reached the
+  model.
+- **Declining and asking:** all 4 questions the policy does not answer were declined, and all 4 with a missing detail
+  were asked back (development set).
+- **Fewer critical errors:** 6 on the development set against v3.5's 18 (v3.5 → v3.6: 39 → 51 of 80, 15 fixed, 3
+  broken, p = 0.008, on the questions the fixes came from); none on the medium set.
+- **Stability:** the answers graded were identical to the live run's (50/50), retrieval repeated identically
+  (50/50), and an answer regenerated without the cache was identical.
+
+**Where it fails (v3.6, development set).**
+- **Questions with several valid readings:** 2 of 12 got every reading (ambiguous questions: 1 of 8).
+- **A table value together with a rule** (a premium after a discount with its conditions, a premium and an
+  eligibility rule): 3 of 11.
+- **Traps:** 15 of 22, including 2 of 4 false premises corrected.
+- **Where the 29 failures started:**
+  - 12 in the answer, with the evidence in the context;
+  - 8 where the key fact was in neither the text nor the rows the SQL step read (another reading, or a figure only a
+    calculation gives);
+  - 6 where the evidence was found but not placed in the context;
+  - 2 in search and 1 at the relevance gate.
+- **Speed:** a median of 75 s per question end to end on a T4 (text 48 s, tables 145 s). Writing the answer takes 59%
+  of the time and the SQL step 40% ([details](results/live_test_medium50/#result)).
+
+**Earlier: v3.4 on 329 new questions** (four fresh sets, November 2026). v3.4 answered 255 of 329 = 77.5% fully
+correctly (95% CI 73–82%). Table questions were its weak point: 58% correct, against 82% for text questions. The
+SQL-table design of v3.5 and v3.6 was built to fix that. The details are in
+[docs/final_evaluation.md](docs/final_evaluation.md):
 
 | Question set | Questions | Fully correct | 95% CI | Table questions | Text questions |
 |---|---|---|---|---|---|
@@ -48,28 +96,24 @@ For a question the policy does not answer, it must say so at the start.
 | Fresh v4 | 88 | 68 (77.3%) | 67–85% | 20/30 | 40/50 |
 | **All fresh** | **329** | **255 (77.5%)** | **73–82%** | **49/84 (58%)** | **177/216 (82%)** |
 
-**What works.**
-- **Finding text:** the first search stage finds 99% of the passages that hold an answer printed in the text, and the
-  reranker puts 84% of them first.
-- **Declining:** all 29 questions the policy does not answer were declined.
-- **Sources:** 93% of answers cite a section, and no answer cites a section it was not given.
-- **Numbers:** one answer in 311 has a figure that is not in its context, and that figure is a correct subtraction.
-- **Stability:** no errors in 442 questions, and repeated search and regenerated answers were identical.
+The sets differ in their questions, difficulty and answer keys, so their numbers are not comparable. In particular,
+v3.6 has not been run on v3.4's fresh sets, and v3.4 has not been run on the medium-50 or core-80 sets.
 
-**Where it fails.**
-- **Table questions:** only 58% are fully correct. Every failure lost in search is a fact printed only in a table
-  that the hand-written table lookup did not return (26).
-- **Declined answers:** 17% of answerable questions get an answer that opens by saying the policy does not give the
-  answer.
-- **Where the 76 failures counted by the checks started:** 34 in the answer itself, 26 in search, 15 in choosing what
-  the model reads, and 1 at the relevance gate. Read one by one, 17 of the 34 answer-stage failures are clear model
-  errors. In those, the model opened with the refusal sentence although it then applied the right rule, or missed a
-  qualifier in front of it.
-- **Speed:** a median of 43 s per answer on a T4.
+**How far to trust these numbers**
 
-[docs/final_evaluation.md](docs/final_evaluation.md) has the full evaluation: metrics, failure analysis, root causes,
-readiness and recommendations. [results/final_evaluation/](results/final_evaluation/) has every number per question
-and per set.
+- **The questions:** every question set and its answer keys were written by the AI assistant that built the system,
+  and checked mechanically against the policy text and the tables. They are kept private because they quote the
+  policy; their fingerprints are in each results folder's `source.json`.
+- **The checks:** they are rules that match the answer against an answer key with alternative phrasings. They look
+  for the key words, not for what the answer claims. Against a person's blind labels they agreed at kappa 0.52–0.75
+  (v3.4's fresh sets). On the medium set, both failures were read one by one: one is a correct answer the key's
+  wording did not accept, the other cites a section number that does not exist.
+- **How precise:** 50 questions give a 95% interval of about ±6–9 points near 96%, and 80 questions about ±10 points.
+  A difference between two systems on one such set has to be large to show.
+- **Development results:** v3.6's fixes were found on the core 80, so 51/80 is optimistic for new questions. The 47
+  held-back questions of the same set have not been run.
+- **Groundedness (HHEM):** it is not usable as a hallucination rate here. On the medium set it flags a sentence in 30
+  answers, 29 of which are correct; for v3.4 it flagged 29% of the answers a person judged correct.
 
 ### Experiments
 
@@ -84,9 +128,10 @@ and per set.
 | 8 | Table route (typed tables in Postgres), retrieval | table-only questions with every key fact in context 0/12 → 12/12; nothing lost elsewhere | tables on | [results/table_route_retrieval/](results/table_route_retrieval/) |
 | 9 | **Neon + table route, full answers (v3.4)** | 78/88 against 79/88 (5 fixed, 6 broken, p = 1.0); 100/113 overall | **adopted**: not worse, not shown better | [results/neon_tables/](results/neon_tables/) |
 | 10 | R1 (a search card for every table row) against v3.4, fresh v3, graded by the checks | 94 vs 88 of 107; table questions 26 vs 18 (p = 0.02); the checks agreed with a person at kappa 0.52, below the 0.7 required | not adopted | [docs/experiments.md](docs/experiments.md#10-r1-table-cards-on-fresh-v3) |
-| 11 | R1 against v3.4, final round, fresh v4, the deciding answers judged by a person | table questions 24 vs 20 (6 fixed, 2 broken, p = 0.29); text 42 vs 40 | **not adopted: v3.4 stays**; the last decision | [docs/experiments.md](docs/experiments.md#11-final-round-r1-against-v34-on-fresh-v4) |
+| 11 | R1 against v3.4, final round, fresh v4, the deciding answers judged by a person | table questions 24 vs 20 (6 fixed, 2 broken, p = 0.29); text 42 vs 40 | **not adopted: v3.4 stays** | [docs/experiments.md](docs/experiments.md#11-final-round-r1-against-v34-on-fresh-v4) |
 | 12 | **Evaluation of v3.4 on every question set** | 255/329 = 77.5% on new questions; 101/113 on the development set | – | [results/final_evaluation/](results/final_evaluation/) |
-| 13 | **Live-system test: v3.6 (main) on 50 new medium questions** | 48/50 = 96.0% (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end (text 48 s, tables 145 s) | – (measurement only) | [results/live_test_medium50/](results/live_test_medium50/) |
+| 13 | **SQL tables (v3.5), the v3.6 fixes and the v3.7 calculator on the SQL set's core 80** | v3.5 39/80 (18 critical) → v3.6 51/80 (6 critical): 15 fixed, 3 broken (p = 0.008); fix 2 (ages as numbers) 46/80, not adopted; v3.7 calculator 49 and 50/80 | **v3.6 is the current system**; calculator not merged | [results/core80_stages/](results/core80_stages/) |
+| 14 | **Live-system test: v3.6 on 50 new medium questions** | 48/50 = 96.0% (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end | – (measurement only) | [results/live_test_medium50/](results/live_test_medium50/) |
 
 Experiment 2 corrected the checks before any of this. [docs/experiments.md](docs/experiments.md) explains each
 experiment (objective, method, result, limitations) and lists what has not been run or cannot be verified. Every
@@ -94,83 +139,58 @@ result folder names the private run files it was built from (sha256), and
 [`tests/test_published_results.py`](tests/test_published_results.py) recomputes the headline numbers from the
 published files.
 
-**The development set (113 questions).** Experiments 1–9 were measured on it. It has 25 dev and 88 "test" questions,
-and the test split decided experiments 5, 7, 8 and 9. Its numbers are optimistic for two reasons: the whole set was read during
-development, and the table patterns were written with it in view. The baseline's 79/88 (89.8%) on the test split is
-not a measure of accuracy on new questions. [docs/evaluation.md](docs/evaluation.md) has the baseline's full results
-and every failure.
+**The 113-question development set.** Experiments 1–9 were measured on it (25 dev and 88 "test" questions). Its
+numbers are optimistic, because the whole set was read during development: v3.4 scores 89.4% on it and 77.5% on new
+questions. [docs/evaluation.md](docs/evaluation.md) has the baseline's full results and every failure.
 
-**The last candidate, R1, was not adopted.** R1 adds a search card for every row of every printed table (code on the
-branch `r1-candidate`). It was judged twice on questions written after it was built, under rules fixed and
-fingerprinted before any answer existed. On both sets it removed every failure where a fact printed only in a table
-never reached the model (6 → 0 and 7 → 0). The answers improved too, but not by enough: on fresh v3 the checks could
-not be trusted (they passed a clearly wrong answer), and on fresh v4, judged by a person, the gain on table questions
-(6 fixed, 2 broken) was not significant; 10 fixed against 2 broken would have been needed.
-
-**How far to trust these numbers**
-
-- **The questions:** the four fresh sets and their answer keys were written by the AI assistant that built the system,
-  and checked mechanically. They are kept private because they quote the policy; their fingerprints are in
-  [results/final_evaluation/source.json](results/final_evaluation/source.json).
-- **The checks:** they are rules that match the answer against an answer key with alternative phrasings. They look
-  for the key words, not for what the answer claims. Against a person's blind labels they agreed at kappa 0.75 on
-  v3.4's 33 labelled answers in fresh v4, 0.63 on all 66 labelled answers of that round, and 0.52 on 30 answers of
-  another system in fresh v3. The checks were repaired on 12 November 2026 (amount abbreviations, unit-less ages,
-  word forms, hedged openings). Results before that date keep the verdicts of their time. On the development set,
-  the repair changes one v3.4 verdict (100 → 101 of 113).
-- **How precise:** 329 questions give a 95% interval of about ±4–5 points. The 84 table questions give about ±10
-  points. A difference between two systems on one set of about 100 questions has to be large to show.
-- **Groundedness (HHEM):** it is not usable as a hallucination rate here. It flags at least one sentence in 50% of
-  v3.4's answers, but it also flags 29% of the answers a person judged correct.
+**R1 was not adopted (v3.4 era).** R1 added a search card for every row of every printed table (branch
+`r1-candidate`). On two fresh sets it removed every failure where a table fact never reached the model, but the gain
+in answers was not significant, so v3.4 stayed. v3.5 then replaced the table route with SQL tables.
 
 ## How it works
 
-The adopted configuration (v3.4):
+The current system (v3.6):
 
 ```mermaid
 flowchart LR
   subgraph Offline
-    PDF[Policy PDF] --> CF[(text chunk file)]
-    PDF --> DB[("Postgres: chunk vectors (pgvector) and typed tables")]
+    PDF[Policy PDF] --> CF[("187 text chunks: the text and every non-numeric table")]
+    PDF --> DB[("Postgres: chunk vectors (pgvector) and the three numeric tables as SQL tables")]
   end
   subgraph "Per question (LangGraph)"
-    Q[Question] --> D["Dense search: Qwen3-Embedding vectors from pgvector, top 32"]
-    Q --> B["BM25, top 32"]
-    Q --> T["Table route: patterns pick the table, fixed SQL reads the values"]
+    Q[Question] --> D["Dense search: Qwen3-Embedding vectors from pgvector"]
+    Q --> B["BM25"]
     D --> U["Union ordered by RRF + sections named in the question"]
     B --> U
-    T -. linked text chunks .-> U
+    Q --> S{"SQL step gate: about a premium, a check-up limit or a deductible?"}
+    S -- yes --> W["Qwen3-8B writes one SQL query and states the question's words for each value it uses"]
+    W --> K["Code checks the query and the reading; a read-only login runs it; arithmetic in code"]
+    K -- a detail is missing --> A["Ask the user"]
+    K -- rows --> C
     U --> RR["Rerank every candidate: bge-reranker-v2-m3"]
-    RR --> C["Context: table facts first, pinned sections, chunks scoring at least -5 with their neighbours, at most 1,500 tokens"]
-    T -. facts .-> C
-    C --> G{"Best score at least -5, or a table answer?"}
-    G -- yes --> L["Qwen3-8B, 4-bit: think up to 1,024 tokens, then answer"]
+    RR --> C["Context: the rows first, linked and pinned sections, chunks scoring at least -5, at most 1,500 tokens"]
+    C --> G{"Rows, or a best score of at least -5?"}
+    G -- yes --> L["Qwen3-8B, 4-bit: think up to 1,024 tokens, then answer; figures checked against the context"]
     G -- no --> N["Not specified in the provided policy text."]
   end
   CF --> B
   DB --> D
-  DB --> T
+  DB --> K
 ```
-
-The baseline ([`configs/default.yaml`](configs/default.yaml)) differs in three ways:
-- its dense leg is bge-small-en-v1.5 with an in-memory FAISS index;
-- its chunk file also holds the premium tables, searched as a separate index for cost questions;
-- it has no table route.
-
-Both can rewrite a follow-up question from the conversation (memory, off by default).
 
 | Stage | What it does | Code |
 |---|---|---|
-| Chunking (offline) | Reads the PDF's two-column layout, finds numbered sections, lettered clauses and exclusion codes, and turns tables into self-describing lines (the baseline's chunk file) | [`ingest/optima_secure_pdf.py`](src/policy_rag/ingest/optima_secure_pdf.py) |
-| Memory (off by default) | In a conversation, rewrites a follow-up into a complete question from the last 3 turns (one extra model call, thinking on). The answer prompt never contains the conversation. Evaluated three times and not adopted ([evaluation](docs/evaluation.md#conversation-memory)) | [`memory.py`](src/policy_rag/memory.py) |
-| Search | Dense and BM25 legs, fused by reciprocal rank. Dense: [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) vectors read from Postgres (v3.4) or [BGE-small](https://huggingface.co/BAAI/bge-small-en-v1.5) with FAISS (baseline) | [`retrieval.py`](src/policy_rag/retrieval.py), [`database.py`](src/policy_rag/database.py) |
-| Table route (v3.4) | Patterns pick the kind of table question, fields are checked against the tables, and parameterised SQL returns values traced to their printed cells | [`tables.py`](src/policy_rag/tables.py) |
-| SQL step (v3.5, in progress, off) | For premium, check-up and deductible questions the answer model writes one SELECT over the numeric tables; it is checked (tables, functions, no constants, row limit) and run read-only, and the rows reach the answer under their printed headings | [`sql_step.py`](src/policy_rag/sql_step.py) |
+| Chunking (offline) | Reads the PDF's two-column layout, finds numbered sections, lettered clauses and exclusion codes. v3.6's 187-chunk file and the database load come from a separate, private ingestion bundle; `chunk-pdf` makes the baseline's file | [`ingest/`](src/policy_rag/ingest/) |
+| Search | Dense and BM25 legs, fused by reciprocal rank. Dense: [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) vectors read from Postgres (v3.4 onwards) or [BGE-small](https://huggingface.co/BAAI/bge-small-en-v1.5) with FAISS (baseline) | [`retrieval.py`](src/policy_rag/retrieval.py), [`database.py`](src/policy_rag/database.py) |
+| SQL step (v3.5 onwards) | A gate (words, or closeness to the tables' reference text) sends table questions to it. The answer model reads a schema card built from the database and replies with one SELECT and its reading of the question, a question for the user, "not in the tables" or "text only". Code checks the SQL (sqlglot: one SELECT, policy tables only, listed functions, no constants, at most 50 rows) and, since v3.6, the reading (the question's own words for every value; names matched with rapidfuzz, numbers with text2num). A login that can read only the tables runs it (5-second timeout). Up to two corrected replies; differences, totals and discounts computed by code; a footnote only for the rows it is printed for | [`sql_step.py`](src/policy_rag/sql_step.py), [`sql_reading.py`](src/policy_rag/sql_reading.py), [`sql_checks.py`](src/policy_rag/sql_checks.py) |
 | Reranking | A cross-encoder ([bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3)) scores every candidate | [`reranking.py`](src/policy_rag/reranking.py) |
-| Context | Pins sections whose heading the question names, adds dependent neighbours ("the list below"), keeps a token budget | [`context.py`](src/policy_rag/context.py) |
-| Gate | Refuses without calling the model when nothing relevant was found | [`pipeline.py`](src/policy_rag/pipeline.py) |
-| Generation | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) in 4-bit. It thinks first; at the budget it is told to answer. Sampling is seeded from the prompt, and answers are cached | [`generation.py`](src/policy_rag/generation.py), [`prompts.py`](src/policy_rag/prompts.py) |
-| Evaluation | Deterministic checks, retrieval metrics, [HHEM-2.1-Open](https://huggingface.co/vectara/hallucination_evaluation_model) groundedness, paired statistics | [`evaluation/`](src/policy_rag/evaluation/) |
+| Context | The SQL rows first, then the text linked to the tables read, sections whose heading the question names, dependent neighbours ("the list below"), within a token budget | [`context.py`](src/policy_rag/context.py) |
+| Gate | Refuses without calling the model when nothing relevant was found and no rows came back | [`pipeline.py`](src/policy_rag/pipeline.py) |
+| Generation | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) in 4-bit. It thinks first; at the budget it is told to answer. Sampling is seeded from the prompt, and answers are cached. When the SQL step returned rows, an answer with a figure in neither the context nor the question is replaced by the rows written out | [`generation.py`](src/policy_rag/generation.py), [`prompts.py`](src/policy_rag/prompts.py) |
+| Table route (v3.4 only) | Patterns pick the kind of table question, and fixed SQL reads typed tables (migrations 001–002) | [`tables.py`](src/policy_rag/tables.py) |
+| Policy calculator (v3.7, not in the pipeline) | The policy's rules in a checked YAML file, and an engine that resolves tiers, ages and columns, applies discounts in order and compares, with no model call | [`calculator/`](src/policy_rag/calculator/) |
+| Memory (off) | Rewrites a follow-up into a complete question. Evaluated three times and not adopted ([evaluation](docs/evaluation.md#conversation-memory)) | [`memory.py`](src/policy_rag/memory.py) |
+| Evaluation | Deterministic checks, retrieval metrics, [HHEM-2.1-Open](https://huggingface.co/vectara/hallucination_evaluation_model) groundedness, paired statistics, the SQL step's own question set | [`evaluation/`](src/policy_rag/evaluation/) |
 
 [docs/how_it_works.md](docs/how_it_works.md) follows one question through every stage and explains the reasoning
 behind each design choice, with the measurements that led to it.
@@ -181,7 +201,7 @@ behind each design choice, with the measurements that led to it.
 
 Open [`notebooks/colab_quickstart.ipynb`](notebooks/colab_quickstart.ipynb) with the badge above, choose *Runtime →
 Change runtime type → T4 GPU* and run the cells. It installs the package, asks for the policy PDF (or your chunk
-file), and then lets you ask questions or run the evaluation.
+file), and then lets you ask questions or run the evaluation. It runs the baseline, which needs no database.
 
 ### Locally (Linux with a CUDA GPU, about 16 GB)
 
@@ -204,14 +224,28 @@ from policy_rag import RAGSystem
 
 rag = RAGSystem.from_config("configs/default.yaml")
 r = rag.ask("Is a knee replacement after a road accident covered in the first year?")
-r.answer, r.sources, r.route        # the answer, the passages it read, "answer" or "no_answer"
-
-rag.set_memory(True)                # experimental follow-up rewriting (off by default, not adopted)
-chat = rag.new_conversation()
-rag.ask("What is the waiting period for kidney stones?", conversation=chat)
-r = rag.ask("Does it apply if the problem is caused by an accident?", conversation=chat)
-r.standalone                        # the complete question that was searched and answered
+r.answer, r.sources, r.route        # the answer, the passages it read, "answer", "no_answer" or "ask"
 ```
+
+### The current system (v3.6)
+
+v3.6 needs three things that are not in this repository:
+- the 187-chunk file at `data/policy_text_chunks_v35.json`;
+- a Postgres database at migration 003 holding the policy's load (vectors and numeric tables);
+- two read-only logins: the app login in `DATABASE_URL`, and a login in the group `rag_sql` in `SQL_DATABASE_URL`
+  ([`db/README.md`](db/README.md)).
+
+The chunk file and the load come from a private ingestion bundle (see [`data/README.md`](data/README.md)). With
+them:
+
+```bash
+pip install -e ".[models,db]"
+policy-rag ask --config configs/experiments/v36.yaml \
+    "How much does Optima Secure cost a year for a 28-year-old in Indore, with a Sum Insured of 15 lakh?"
+```
+
+[`notebooks/live_system_test_medium50.ipynb`](notebooks/live_system_test_medium50.ipynb) runs v3.6 end to end on
+Colab against such a database (read-only), and times and grades it.
 
 ## Evaluate and experiment
 
@@ -255,6 +289,9 @@ only if fully correct is significantly better on test, groundedness and abstenti
 answer time and peak GPU memory stay within budget. Models, prompt templates and whole components can be swapped
 through the config; see [docs/extending.md](docs/extending.md).
 
+**The SQL step** has its own question set and command, which score its queries and rows apart from the answers:
+`policy-rag evaluate-sql --config configs/experiments/v36_sql_step.yaml --testset <set> --name sql_v36`.
+
 ## Project layout
 
 ```
@@ -265,30 +302,36 @@ insurance-policy-rag/
 │   ├── retrieval.py       dense + BM25 search, routed indexes, reciprocal rank fusion
 │   ├── reranking.py       cross-encoder reranker
 │   ├── context.py         title pinning, neighbour expansion, token budget, passage formatting
-│   ├── prompts.py         prompt templates and the refusal text
+│   ├── prompts.py         prompt templates (answer, SQL step, calculator) and the refusal text
 │   ├── generation.py      answer model (two-phase thinking), answer cache
+│   ├── sql_step.py        the SQL step (v3.5 onwards): gate, schema card, model-written SQL, checks, read-only runs,
+│   │                      arithmetic in code, the result block
+│   ├── sql_reading.py     v3.6: checks the model's reading of the question (its words for every value)
+│   ├── sql_checks.py      v3.5: the question check by patterns (replaced by sql_reading.py in v3.6)
+│   ├── calculator/        v3.7 (not in the pipeline): the rule file, its check, the question's details, the engine
+│   ├── tables.py          the table route (v3.4): typed tables, fixed SQL, checks, traced values
 │   ├── memory.py          conversation memory: follow-up rewriting, conversations
 │   ├── chat.py            the interactive chat loop
 │   ├── pipeline.py        LangGraph pipeline and the RAGSystem entry point
 │   ├── database.py        read-only Postgres session, stored-vector (pgvector) search
-│   ├── tables.py          the table route (v3.4): typed tables, fixed SQL, checks, traced values
-│   ├── sql_step.py        the SQL step (v3.5, in progress): schema card, model-written SQL, checks, read-only runs
 │   ├── registry.py        component types selected by name in the config
 │   ├── cli.py             the policy-rag command
 │   ├── ingest/            PDF -> chunk file for the my:Optima Secure layout
-│   └── evaluation/        test set, checks, groundedness, runner, report, statistics, comparison
-├── configs/               default.yaml (the baseline), experiments/ (v3.4 and the experiment configs), a two-policy template
+│   └── evaluation/        test set, checks, groundedness, runner, report, statistics, comparison, SQL-step evaluation
+├── configs/               default.yaml (the baseline), experiments/ (v3.4, v3.5, v3.6 and the experiment configs),
+│                          a two-policy template
 ├── testsets/              the 113-question development set, follow-up dialogues (44, plus 2 practice sets), 15 hard questions
-├── results/               published evidence, scores only: final_evaluation/ (v3.4 on every question set),
-│                          live_test_medium50/ (the live v3.6 on 50 medium questions), and one folder per earlier
-│                          experiment (see results/README.md)
+├── results/               published evidence, scores only: live_test_medium50/ (v3.6 on 50 new medium questions),
+│                          core80_stages/ (v3.5 to v3.7 on the SQL set's core 80), final_evaluation/ (v3.4 on every
+│                          question set), and one folder per earlier experiment (see results/README.md)
 ├── db/                    the Postgres + pgvector schema (migrations 001-003; no policy text)
-├── scripts/               export_results.py, export_final_evaluation.py and export_live_test.py: rebuild results/ from
-│                          private run files
-├── notebooks/             Colab quick start; live_system_test_medium50.ipynb (tests the live system, read-only)
-├── tests/                 352 tests with stand-in components and the published results (no GPU, no downloads;
-│                          45 of them need a Postgres, run in CI on one database at migration 002 and one at 003)
-├── docs/                  final evaluation, how it works, evaluation method, experiments, adding a policy, extending
+├── scripts/               rebuild results/ from private run files: export_results.py, export_final_evaluation.py,
+│                          export_core80.py, export_live_test.py
+├── notebooks/             Colab quick start; live_system_test_medium50.ipynb (tests v3.6, read-only)
+├── tests/                 516 tests with stand-in components and the published results (no GPU, no downloads;
+│                          49 of them need a Postgres, run in CI on one database at migration 002 and one at 003)
+├── docs/                  how it works, evaluation method, experiments, final evaluation of v3.4, adding a policy,
+│                          extending
 └── data/                  your chunk file goes here (not in git; see data/README.md)
 ```
 
@@ -312,82 +355,98 @@ What is **not** there yet:
 
 | | |
 |---|---|
-| GPU | Tested on a Tesla T4 (16 GB, free Colab). v3.4 peaked at 9.2–9.3 GB on the fresh sets; the baseline's published run at 10.3 GB (Qwen3-8B in 4-bit NF4, the reranker in fp16, HHEM). 4-bit loading needs a CUDA GPU (bitsandbytes). |
+| GPU | Tested on a Tesla T4 (16 GB, free Colab). v3.6 peaked at 9.7 GB per question on the medium set (Qwen3-8B in 4-bit NF4, the embedder, the reranker; HHEM afterwards); v3.4 at 9.2–9.3 GB; the baseline's published run at 10.3 GB. 4-bit loading needs a CUDA GPU (bitsandbytes). |
 | CPU only | Chunking, retrieval-only evaluation, re-scoring and the tests run without a GPU. Generating answers on a CPU is impractically slow. |
 | Downloads | Public Hugging Face models on the first run (roughly 20 GB, an estimate); no account or token needed. |
-| Same answers again | Sampling is seeded from each prompt, so a prompt gives the same answer on the same hardware and software. Every v3.4 run repeated its search for every question with identical results (442/442) and regenerated one answer identically (5/5 runs). Three T4 sessions rebuilt the baseline's 113 contexts and prompts exactly ([results/reproduction/](results/reproduction/)). Other GPUs or library versions may change answers. |
-| Versions | [`requirements-lock.txt`](requirements-lock.txt) lists the exact versions of the baseline's published run. v3.4 runs record their packages and pinned model revisions in `run.json`; the model revisions are copied into the result folders' `source.json`. |
-| Fingerprints | Every run records the chunk file's sha256, the test-set version and the config. The baseline used chunk file `74aa551c…`; v3.4 uses the 109-chunk text-only file `f92b0ea2…`. |
-| What cannot be rebuilt from this repository | v3.4's text-only chunk file and the database load (chunk vectors, typed tables) were made by a separate, private ingestion bundle, and so were v3.5's chunk file (187 chunks: the text plus the converted tables) and its load. This repository has the schema ([`db/`](db/)) and the code that reads them, not the loader. The fresh question sets and every run file are private too, because they quote the policy. |
+| Same answers again | Sampling is seeded from each prompt, so a prompt gives the same answer on the same hardware and software. On the medium set, v3.6's retrieval repeated identically for all 50 questions, the grading pass reproduced all 50 answers, and an answer regenerated without the cache was identical. Every v3.4 run repeated its search identically (442/442). Other GPUs or library versions may change answers, and a new run of a stage regenerates its replies (core-80 stages differ partly for that reason). |
+| Versions | [`requirements-lock.txt`](requirements-lock.txt) lists the exact versions of the baseline's published run. Every run records its packages and pinned model revisions; the results folders' `source.json` copy them. |
+| Fingerprints | Every run records the chunk file's sha256, the test-set version and the config. The baseline used chunk file `74aa551c…`, v3.4 the 109-chunk text-only file `f92b0ea2…`, and v3.5 and v3.6 the 187-chunk file `c581c3e7…`. |
+| What cannot be rebuilt from this repository | The chunk files of v3.4 and v3.5/v3.6 and their database loads were made by a separate, private ingestion bundle. This repository has the schema ([`db/`](db/)) and the code that reads them, not the loader. The question sets after the development set, and every run file, are private too, because they quote the policy. |
 
 ## Limitations
 
-- **One policy evaluated.** The test sets, the plan-table check and the chunker are specific to my:Optima Secure. How
-  well the system works on another policy is unmeasured.
-- **Table questions.** In v3.4, questions about the printed tables are answered by hand-written patterns (the table
-  route). On the 329 fresh questions, 58% of table questions are fully correct, against 82% of text questions. All 26
-  search failures are facts printed only in a table that the patterns did not reach. R1's table cards fixed that in
-  search but were not adopted (above). v3.5, in progress, takes this on: every non-numeric table becomes searched
-  text, and the numeric tables are read with model-written SQL.
-- **Answers that disown what they found.** In 17% of answerable fresh questions the answer opens by saying the policy
-  does not give the answer. In some of them the evidence was missing. In others the model applied the right rule
-  further down, or missed a qualifier ([details](docs/final_evaluation.md#5-failure-analysis)).
+- **One policy evaluated.** The test sets, the checks and the chunker are specific to my:Optima Secure. How well the
+  system works on another policy is unmeasured.
+- **Questions with several readings, and table values combined with rules.** On the development set, v3.6 gave every
+  reading for 2 of 12 such questions and answered 3 of 11 questions that need a table value and a policy rule
+  together. Calculations beyond one difference or one discount are not done in code yet: the v3.7 calculator is
+  being built for this, and is not merged.
+- **Speed.** Thinking and the SQL step make answers slow: a median of 75 s per question on a T4, and about 2.5
+  minutes for table questions, of which the SQL step's model calls take a median of 66 s. This is fine for testing,
+  but slow for people waiting for a reply.
+- **Answers that disown what they found** (measured on v3.4). In 17% of answerable fresh questions, the answer opened
+  by saying the policy does not give the answer ([details](docs/final_evaluation.md#5-failure-analysis)). v3.6 has
+  not been measured on those sets.
 - **Context selection.** Evidence that scores below the reranker floor (−5) is never read, even with budget left.
-  The floor was set in v2 for a different reranker and has not been recalibrated. When a question names more than
-  two section titles, the two pinned first are chosen by document order, not relevance.
+  The floor was set in v2 for a different reranker and has not been recalibrated. When a question names more than two
+  section titles, the two pinned first are chosen by document order, not relevance.
 - **Rule-based checks.** The checks match text against answer keys with alternative phrasings. They look for the key
   words, not for what the answer claims, so an answer that denies a key fact in the key fact's own words can pass,
-  and a loose match can hide a missing passage. Against a person's blind labels they agreed at kappa 0.52–0.75
-  depending on the sample.
-- **Who wrote the questions.** The fresh question sets and their reference answers were written by the AI assistant
-  from the policy. A person judged the deciding answers of the final round, not every key.
+  and a correct answer in other words can fail (one of the two medium-set failures). Against a person's blind labels
+  they agreed at kappa 0.52–0.75, depending on the sample.
+- **Who wrote the questions.** The question sets and their reference answers were written by the AI assistant from
+  the policy. A person judged the deciding answers of the v3.4 final round, not every key.
 - **The policy contradicts itself in places**, so some questions have no single right answer:
   - Annexure B's title says coverage is "not available" for non-medical items that Section 4.3 (Protect Benefit)
     pays.
   - The Optima Super Secure premium table prints a Rs. 5 lakh column although Annexure A starts that plan at
     Rs. 10 lakh.
   - Section 10.2 o excludes crutches, while Annexure B lists walking aids among the items the Protect Benefit pays.
-- **Latency.** Thinking makes answers slow: a median of 43 s per answer on a T4 (95th percentile 93 s).
-- **English only.** Prompts, checks and test questions are all in English.
+- **English only.** Prompts, checks and test questions are all in English. The reading check leaves words it cannot
+  read (a number in another language) as a note in the answer.
 - **No conversation memory by default.** Rewriting follow-ups into complete questions was built and evaluated three
   times, but it never helped significantly: the rewriter (Qwen3-8B) too often picked the wrong referent for "it" or
-  "that". Memory is off, so each question is answered as typed: name what you ask about.
-  - It can be switched on for experiments (`--set memory.enabled=true`). Each follow-up then costs one extra model
-    call with thinking (a median of 44 s on a T4).
-  - A wrong rewrite leads to a wrong search, which is why the rewritten question is always shown.
-  - Conversations live in memory (save them with `/save`), and the answer step never sees the conversation, so
-    requests about the chat itself ("summarise what you told me") are not supported.
+  "that". Memory is off, so each question is answered as typed: name what you ask about. A question back from the SQL
+  step is the exception: in a conversation, the next message completes the question.
 
 ### Not done
 
-These ideas came out of the evaluations and were deliberately not built. Each would need its own unseen question
-set and rules fixed before running it.
+These ideas came out of the evaluations and were deliberately not built yet. Each needs its own unseen questions and
+rules fixed before it is run.
 
-- **Table lookup by form:** the model fills a small form (plan, age, Sum Insured, tier) whose fields must be values
-  that exist in the database, and fixed, tested queries return the numbers. v3.5 is building a different answer to
-  the same problem: the model writes the SQL, and code checks it before it runs.
-- **The answer instruction:** apply a general rule that covers the asked case, never open with the refusal sentence
-  and then answer, and correct a false premise outright.
+- **Calculations by code from the question's details** (v3.7, in progress): the model fills in a question's
+  details (plan, ages, place, Sum Insured, discounts), and an engine applies the policy's rules from a checked rule
+  file. In the pipeline it is not better than v3.6 yet (above).
+- **The answer instruction:** apply a general rule that covers the asked case, give every reading of an ambiguous
+  question, and correct a false premise outright.
 - **Context selection:** the reading budget, the reranker floor and the pinning tie-break above.
 - **The checks:** check what an answer asserts, not only which words it contains.
+- **Speed:** a faster GPU or serving library, and fewer SQL-step calls for text questions (3 of 30 medium text
+  questions went to the SQL model). None of these has been measured.
 
 ### What is tuned by hand
 
-Nothing returns a stored answer: every answer is generated from retrieved text. The only fixed output is the refusal
-sentence. Several rules were written by hand for this document and are applied without being learned:
+Nothing returns a stored answer: every answer is generated from retrieved text or rows read from the database. The
+only fixed outputs are the refusal sentence and the notes written by code. Several rules were written by hand for
+this document and are applied without being learned:
 
 | Where | What |
 |---|---|
-| Runtime | The table route's question patterns and list-matching rules (v3.4), the premium-routing patterns (baseline config), title-pinning stopwords, the "provided below" pointer rule, thresholds and budgets, and the prompt's scope rules |
+| Runtime | The SQL step's gate words for the three numeric tables and its closeness threshold (0.678, set by a fixed rule on dev questions), the SQL checks' allowed functions and row limit, the reading check's number units (lakh, crore, months as years), title-pinning stopwords, the "provided below" pointer rule, thresholds and budgets, and the prompts' scope rules. v3.4 only: the table route's question patterns. The baseline only: the premium-routing patterns |
 | Chunker (offline) | Page-layout constants (header/footer bands, column gutter), heading, clause and exclusion patterns, table detection by plan names, MAX/HARD token sizes |
 | Evaluation | The test sets, the plan-table checker (plan names, Section 2.1 values) and the evidence-removed question list |
 
 ## History
 
-- **v3.5 (in progress, not released):** the numeric tables as SQL tables with model-written, checked SQL (the SQL
-  step, off by default and not yet in the pipeline), every other table as embedded text chunks, migration 003, and
-  CI on a database at each schema. See [CHANGELOG.md](CHANGELOG.md).
-- **v3.4.1 (latest release):**
+- **v3.7 (in progress, pull request #26):** the policy calculator.
+  - *On `main`:* the rule file and its check (`policy-rag check-rules`), the engine (seven operations, no model
+    call), and a grader fix (refusals are read without bold markers, used with private answer keys v1.2).
+  - *In the pull request:* the calculator step in the pipeline. On the core 80 it scored 49 and 50 of 80, against
+    v3.6's 51, so it is not merged.
+  - *Also:* the live-system test notebook and its first result. See [CHANGELOG.md](CHANGELOG.md).
+- **v3.6 (current system, on `main`, not tagged):** two fixes found on the core 80.
+  - *Fix 1:* a printed footnote reaches the answer only for the rows it is printed for.
+  - *Fix 3:* the model states the question's words for every value its query uses, and code checks them (prompt
+    `sql_v3`), instead of re-reading the question with patterns.
+  - *Not adopted:* fix 2 (ages as numbers, migration 004).
+  - *Results:* 51/80 on the core 80 (v3.5: 39), and 48/50 on new medium questions.
+- **v3.5 (on `main`, not tagged):** the numeric tables (premiums, check-up limits, deductible discounts) as SQL
+  tables in their printed layout, read with SQL the answer model writes and code checks.
+  - *Other tables:* every other printed table became text chunks (187 in all).
+  - *Database:* migration 003, and a login group that can read only the tables.
+  - *In the pipeline:* the SQL step, with arithmetic in code. The Neon database moved to v3.5's data on 16 November
+    2026.
+- **v3.4.1 (the last release):**
   - **Evaluation only; no change to the system.** The checks were repaired (amount abbreviations, unit-less ages,
     word forms, hedged openings).
   - **Final round:** R1 was judged on two fresh question sets and not adopted.

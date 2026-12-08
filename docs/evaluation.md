@@ -1,8 +1,9 @@
 # Evaluation
 
 How the system is measured, what the baseline scored on the 113-question development set, every failure, and how
-far the numbers can be trusted. The evaluation of the adopted system (v3.4) on 329 new questions is in
-[final_evaluation.md](final_evaluation.md); that is where its accuracy on unseen questions is measured.
+far the numbers can be trusted. The evaluation of v3.4 on 329 new questions is in
+[final_evaluation.md](final_evaluation.md). The current system, v3.6, is measured with the same checks on newer
+question sets: see [experiments.md](experiments.md) (13 and 14) and the [README](../README.md#results).
 
 ## Approach
 

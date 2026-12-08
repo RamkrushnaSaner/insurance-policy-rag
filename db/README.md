@@ -1,6 +1,6 @@
 # Database schema (Postgres + pgvector)
 
-The schema the pgvector search, the table route (v3.4) and the SQL step (v3.5) read (`retrieval.dense_backend:
+The schema the pgvector search, the table route (v3.4) and the SQL step (v3.5 and v3.6, the current system) read (`retrieval.dense_backend:
 pgvector`, `tables.enabled`, `sql.enabled`). The files hold the schema only: no policy text, no connection details.
 
 | File | sha256 | What it adds |

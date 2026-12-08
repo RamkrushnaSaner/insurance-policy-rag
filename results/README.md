@@ -6,6 +6,7 @@ quote the policy. Each folder has a `source.json` with the sha256 of the private
 everything here can be rebuilt from them:
 - [`final_evaluation/`](final_evaluation/) with [`scripts/export_final_evaluation.py`](../scripts/export_final_evaluation.py);
 - [`live_test_medium50/`](live_test_medium50/) with [`scripts/export_live_test.py`](../scripts/export_live_test.py);
+- [`core80_stages/`](core80_stages/) with [`scripts/export_core80.py`](../scripts/export_core80.py);
 - the other folders with [`scripts/export_results.py`](../scripts/export_results.py).
 
 [`tests/test_published_results.py`](../tests/test_published_results.py) recomputes the headline numbers from these
@@ -14,6 +15,7 @@ files on every push.
 | Experiment | Run date (Colab T4) | Result | Evidence |
 |---|---|---|---|
 | **Live-system test: v3.6 (`main` at `9721f35`, [`v36.yaml`](../configs/experiments/v36.yaml)) on 50 new medium questions** | 8 Dec 2026 | **48/50 = 96.0% fully correct** (95% CI 87–99%); median 74.6 s per question end to end | [`live_test_medium50/`](live_test_medium50/) |
+| v3.5, the v3.6 fixes and the v3.7 calculator on the SQL set's core 80 (development questions) | 24 Nov – 7 Dec 2026 | v3.5 39/80 → **v3.6 51/80** (6 critical); calculator 49 and 50/80 | [`core80_stages/`](core80_stages/) |
 | **v3.4 on every question set** (final evaluation, no change to the system) | runs 9–14 Nov 2026; exported 15 Nov 2026 | **255/329 = 77.5% fully correct on new questions**; 101/113 on the development set | [`final_evaluation/`](final_evaluation/) |
 | Baseline: [`configs/default.yaml`](../configs/default.yaml) on the 113-question development set | answers 22 Oct 2026; re-measured 29 Oct 2026 | 79/88 fully correct on its test split, 97/113 overall | [`baseline/`](baseline/) |
 | Reproduction: package v3.3 re-running the baseline with the published answers | 27 Oct (twice), 29 Oct 2026 | identical answers, contexts and verdicts in all three sessions; 0 answers regenerated | [`reproduction/`](reproduction/) |
@@ -27,6 +29,8 @@ files on every push.
 **Which checks scored what.**
 - **Up to `neon_tables/`:** the checks of their time. They were unchanged from v3.2 to v3.4.0, and older runs were
   re-scored with them.
+- **`core80_stages/` and `live_test_medium50/`:** the checks on `main` in December 2026 (refusals read without bold
+  markers), with the private answer keys of each set (core 80: v1.2).
 - **`final_evaluation/`:** the checks repaired on 12 November 2026 (commit `93b5f9d`). On the development set, the
   repair changes one v3.4 verdict (M04): 100 → 101 of 113.
 
@@ -35,6 +39,8 @@ files on every push.
   NF4 and HHEM-2.1-Open, scored on test set `7313dd7571`.
 - **v3.4 runs:** the 109-chunk text-only file `f92b0ea2…` and Qwen3-Embedding-0.6B vectors in pgvector, with the
   model revisions pinned in each `source.json`.
+- **v3.5, v3.6 and v3.7 runs:** the 187-chunk file `c581c3e7…` (text and every non-numeric table), Qwen3-Embedding-0.6B
+  vectors in pgvector and the three numeric tables in Postgres (migration 003).
 - **The v2.6 run:** an older text export (`chunks.json`), Mistral-7B-Instruct-v0.3 in 4-bit and bge-reranker-base.
 
 ## Private run files behind these results
@@ -58,6 +64,13 @@ files on every push.
 | v3.4 on fresh v2 (answers of 5 Nov from the cache), 9 Nov 2026 | `E0_fresh_v2/run.json` | `ba01f04ce96c27b4` |
 | v3.4 on fresh v3, 13 Nov 2026 | `E0_fresh_v3/run.json` | `f9c1e8544c6fa7ab` |
 | v3.4 on fresh v4, 14 Nov 2026 | `E0_fresh_v4/run.json` | `1c34503b0fcd4e19` |
+| Core 80, v3.5, 2026-11-24 | `runs_v36_v35/all_records.json` | `0d2c59b775975e75` |
+| Core 80, v3.5 + fix 1, 2026-12-03 | `runs_v36_fix1/all_records.json` | `b51adc36693d780f` |
+| Core 80, fix 2 (not adopted), 2026-12-03 | `runs_v36_fix2/all_records.json` | `7172c3bc8310ecf2` |
+| Core 80, fix 3, first version, 2026-12-03 | `runs_v36_fix3/all_records.json` | `7299b96c53d4e1bd` |
+| Core 80, v3.6, 2026-12-04 | `runs_v36_fix3r/all_records.json` | `abc2abd931c92acb` |
+| Core 80, v3.7 calculator, first run, 2026-12-04 | `runs_v37_calc/all_records.json` | `62960723ab0a45de` |
+| Core 80, v3.7 calculator, second run, 2026-12-07 | `runs_v37_calc2/all_records.json` | `c9ca6f82a961ea33` |
 | Live-system test, v3.6 on medium-50 (live run), 8 Dec 2026 | `live_test_medium50/full_run/live_answers.jsonl` | `5901dfd059fe9561` |
 | Live-system test, v3.6 on medium-50 (graded), 8 Dec 2026 | `live_test_medium50/full_run/graded_records.json` | `c0d9db912944009c` |
 

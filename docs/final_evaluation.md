@@ -1,5 +1,9 @@
 # Final evaluation of v3.4
 
+> This is the evaluation of v3.4, the system of November 2026. The current system is v3.6 (SQL tables): its results
+> are in the [README](../README.md#results), [`results/live_test_medium50/`](../results/live_test_medium50/) and
+> [`results/core80_stages/`](../results/core80_stages/).
+
 An evaluation of the adopted system, v3.4, on every question set it answered: 113 development questions and 329 new
 questions in four sets written after it was built. It was done on 15 November 2026, after the project's last decision
 (experiment 11 in [experiments.md](experiments.md)). Nothing was changed or regenerated. Every answer, ranking,

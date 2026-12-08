@@ -1,0 +1,127 @@
+{
+ "exported_with": "scripts/export_core80.py",
+ "testset": {
+  "name": "optima_secure_sqlrag_v1_core80",
+  "answer_keys_version": "1.2",
+  "questions": 80,
+  "in_repository": false
+ },
+ "checks": "src/policy_rag/evaluation of this repository",
+ "stages": [
+  {
+   "stage": "v3.5",
+   "batches": 4,
+   "first_batch_started": "2026-11-24T13:28:30",
+   "last_batch_started": "2026-11-24T13:28:30",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 39,
+   "critical": 18
+  },
+  {
+   "stage": "v3.6_fix1",
+   "batches": 4,
+   "first_batch_started": "2026-12-03T11:28:46",
+   "last_batch_started": "2026-12-03T12:09:15",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 42,
+   "critical": 12
+  },
+  {
+   "stage": "fix2_not_adopted",
+   "batches": 4,
+   "first_batch_started": "2026-12-03T14:26:16",
+   "last_batch_started": "2026-12-03T16:29:24",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 46,
+   "critical": 11
+  },
+  {
+   "stage": "v3.6_fix3_first",
+   "batches": 4,
+   "first_batch_started": "2026-12-03T17:49:09",
+   "last_batch_started": "2026-12-03T20:16:06",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 46,
+   "critical": 9
+  },
+  {
+   "stage": "v3.6",
+   "batches": 4,
+   "first_batch_started": "2026-12-04T07:49:38",
+   "last_batch_started": "2026-12-04T08:34:01",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 51,
+   "critical": 6
+  },
+  {
+   "stage": "v3.7_calc1",
+   "batches": 4,
+   "first_batch_started": "2026-12-04T18:49:31",
+   "last_batch_started": "2026-12-04T20:44:23",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 49,
+   "critical": 2
+  },
+  {
+   "stage": "v3.7_calc2",
+   "batches": 4,
+   "first_batch_started": "2026-12-07T11:44:49",
+   "last_batch_started": "2026-12-07T13:35:45",
+   "gpu": [
+    "Tesla T4"
+   ],
+   "correct": 50,
+   "critical": 4
+  }
+ ],
+ "inputs": [
+  {
+   "file": "runs_v36_v35/all_records.json",
+   "sha256": "0d2c59b775975e75b0699cb8a1324e57154ff0672c9093f5dccef51df418d20f"
+  },
+  {
+   "file": "runs_v36_fix1/all_records.json",
+   "sha256": "b51adc36693d780fbe9521ac3bdf906a8c7f9d4554cc01c4c3b839b164334abb"
+  },
+  {
+   "file": "runs_v36_fix2/all_records.json",
+   "sha256": "7172c3bc8310ecf2b95637bae9380acfb60a7f8924b3b241fc67815ea3b3efcf"
+  },
+  {
+   "file": "runs_v36_fix3/all_records.json",
+   "sha256": "7299b96c53d4e1bdbb9e3372ca0db3eb9533f7b46dd689cb547cd00ab03b688a"
+  },
+  {
+   "file": "runs_v36_fix3r/all_records.json",
+   "sha256": "abc2abd931c92acbe435202e991b50699d933fcff036b8f4f6fbccea2d64339b"
+  },
+  {
+   "file": "runs_v37_calc/all_records.json",
+   "sha256": "62960723ab0a45dedd21d0084659f991e30a2478956b761026a07c8981eaf0b7"
+  },
+  {
+   "file": "runs_v37_calc2/all_records.json",
+   "sha256": "c9ca6f82a961ea33c0ba185cbd921451481ebab172e01ae0915e612c86c2f671"
+  },
+  {
+   "file": "optima_secure_sqlrag_v1_core80_ground_truth.json",
+   "sha256": "ef95d8aec43c0e2d492c8d16495dd3e459eda5a0585489d06f232d69501961ce"
+  },
+  {
+   "file": "policy_text_chunks_v35.json",
+   "sha256": "c581c3e72d9ba7fd3fcdda47e188e30b16733abddb83b911736f37d265305e11"
+  }
+ ]
+}

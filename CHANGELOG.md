@@ -2,6 +2,24 @@
 
 ## Unreleased: v3.7, the policy calculator
 
+- **Repository brought up to date with the current system, v3.6.** The README now covers four things:
+  - *What is current:* v3.6 on `main`, v3.7 in progress, v3.4 the last release.
+  - *Results and limitations:* v3.6's results and where it fails, with the v3.4 results kept as the earlier system.
+  - *The pipeline:* the v3.6 pipeline diagram and how to run v3.6.
+  - *The history:* v3.5 and v3.6 added.
+
+  `docs/how_it_works.md` describes the SQL step as part of the current system, with the reading check and the
+  footnote fix. `docs/experiments.md` has experiments 13 and 14, and `data/`, `db/`, `docs/evaluation.md`,
+  `docs/final_evaluation.md` and `results/README.md` say which system they describe. Documentation and evidence only.
+- **The core-80 results of every SQL-table stage, published**
+  ([`results/core80_stages/`](results/core80_stages/), [`scripts/export_core80.py`](scripts/export_core80.py)). The
+  saved answers of v3.5, each v3.6 fix and the two v3.7 calculator runs were re-graded with this repository's checks
+  and answer keys v1.2 (private), with scores only:
+  - v3.5 39/80 (18 critical), v3.6 51/80 (6 critical): 15 fixed, 3 broken, p = 0.008;
+  - fix 2 46/80, not adopted;
+  - the calculator 49 and 50/80.
+
+  These are development questions: the v3.6 fixes were found on them. Nothing was generated.
 - **The live-system test and its first result** ([`notebooks/live_system_test_medium50.ipynb`](notebooks/live_system_test_medium50.ipynb),
   [`scripts/export_live_test.py`](scripts/export_live_test.py), [`results/live_test_medium50/`](results/live_test_medium50/)).
   A Colab notebook that tests the live system on a private question set:
