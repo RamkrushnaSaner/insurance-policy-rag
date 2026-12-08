@@ -6,6 +6,7 @@ are updated too.
 """
 import json
 import statistics
+from collections import Counter
 
 import pandas as pd
 import pytest
@@ -275,3 +276,38 @@ def test_live_test_medium50():
     assert round(pq.groundedness_hhem.mean(), 2) == 0.76
     flagged = pq[flag(pq.hhem_flagged)]
     assert len(flagged) == 30 and int(flag(flagged.fully_correct).sum()) == 29
+
+
+CORE80_STAGES = {"v3.5": (39, 18), "v3.6_fix1": (42, 12), "fix2_not_adopted": (46, 11), "v3.6_fix3_first": (46, 9),
+                 "v3.6": (51, 6), "v3.7_calc1": (49, 2), "v3.7_calc2": (50, 4)}
+
+
+def test_core80_stages():
+    pq = pd.read_csv(R / "core80_stages" / "per_question.csv")
+    assert len(pq) == 80 and pq.id.is_unique
+    for stage, (correct, critical) in CORE80_STAGES.items():
+        assert int(flag(pq[f"{stage}_correct"]).sum()) == correct, stage
+        assert int((pq[f"{stage}_critical"].fillna("") != "").sum()) == critical, stage
+    cis = {s: tuple(round(100 * x) for x in wilson(c, 80)) for s, (c, _) in CORE80_STAGES.items()}
+    assert cis == {"v3.5": (38, 60), "v3.6_fix1": (42, 63), "fix2_not_adopted": (47, 68), "v3.6_fix3_first": (47, 68),
+                   "v3.6": (53, 73), "v3.7_calc1": (50, 71), "v3.7_calc2": (52, 72)}
+    assert pq.category.value_counts().to_dict() == {"edge_case": 22, "factual_retrieval": 17, "numerical_sql": 14,
+                                                    "hybrid_sql_rag": 11, "missing_information": 8, "ambiguity": 8}
+    assert int((~flag(pq.answerable)).sum()) == 8
+    v35, v36, calc2 = flag(pq["v3.5_correct"]), flag(pq["v3.6_correct"]), flag(pq["v3.7_calc2_correct"])
+    assert (int((~v35 & v36).sum()), int((v35 & ~v36).sum())) == (15, 3)
+    assert round(mcnemar_exact(15, 3), 3) == 0.008
+    assert (int((~v36 & calc2).sum()), int((v36 & ~calc2).sum())) == (14, 15)
+
+    def by(column):
+        return {k: f"{int(flag(d['v3.6_correct']).sum())}/{len(d)}" for k, d in pq.groupby(column)}
+
+    assert by("category") == {"ambiguity": "1/8", "edge_case": "15/22", "factual_retrieval": "14/17",
+                              "hybrid_sql_rag": "3/11", "missing_information": "5/8", "numerical_sql": "13/14"}
+    assert by("expected_behaviour") == {"answer": "39/54", "answer_all_readings": "2/12", "answer_and_admit": "0/1",
+                                        "answer_and_flag": "0/1", "ask": "4/4", "correct_premise": "2/4",
+                                        "decline": "4/4"}
+    assert pq["v3.6_first_stage"].value_counts().to_dict() == {"generation": 12, "corpus": 8, "context": 6,
+                                                               "retrieval": 2, "gate": 1}
+    kinds = Counter(k for s in pq["v3.6_critical"].fillna("") for k in s.split())
+    assert kinds == {"known_false": 4, "unsupported_figures": 2}

@@ -98,8 +98,9 @@ So 49 of 50 answers are right in substance, and one of those cites a wrong secti
 
 - **Precision:** 50 questions give a 95% interval of 87–99%. A difference of less than about 20 points between two
   systems on this set cannot be shown.
-- **Difficulty:** this is a medium set, with no trick, unanswerable or multi-step questions. It does not measure the
-  harder questions, so it says nothing about how v3.6 does on them.
+- **Difficulty:** this is a medium set, with no trick, unanswerable or multi-step questions. Harder questions are
+  measured on the SQL set's core 80 ([`../core80_stages/`](../core80_stages/)): 51/80 for v3.6, on questions its
+  fixes were found on.
 - **The keys and the checks:** the keys were written by the AI assistant that built the system, and the checks are
   rules on text (see [the main README](../../README.md#results)). Both failures were read; the 48 passes were not
   read one by one.

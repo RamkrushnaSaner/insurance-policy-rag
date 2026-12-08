@@ -137,11 +137,11 @@ them before reranking:
 
 A failure of the route (the database unreachable) is logged and the question is answered from the text alone.
 
-## 3c. The SQL step (v3.5, in progress)
+## 3c. The SQL step (v3.5 onwards; part of the current system, v3.6)
 
-[`sql_step.py`](../src/policy_rag/sql_step.py) · **Off by default** (`sql.enabled`; the experiment config
-[`v35.yaml`](../configs/experiments/v35.yaml) turns it on). Needs a database at migration 003
-([`db/README.md`](../db/README.md)).
+[`sql_step.py`](../src/policy_rag/sql_step.py) · **Off by default** (`sql.enabled`). The configs
+[`v35.yaml`](../configs/experiments/v35.yaml) and [`v36.yaml`](../configs/experiments/v36.yaml), the current
+system, turn it on. Needs a database at migration 003 ([`db/README.md`](../db/README.md)).
 
 In v3.5 only the three numeric tables stay tables: premiums, preventive health check-up limits and aggregate
 deductible discounts, stored in their printed layout (one SQL row per printed row, one column per printed column,
@@ -165,7 +165,8 @@ searched like the rest of the policy. Instead of fixed queries, the answer model
    is only a member of `rag_sql`: it can read `policy_sql` and nothing else.
 6. **Retries.** A reply that cannot be used (not JSON, refused SQL, a database error, a timeout, no rows, too many
    rows) is shown to the model with the reason, and a corrected reply asked for, up to two times.
-6b. **The question check** ([`sql_checks.py`](../src/policy_rag/sql_checks.py), `sql.check_question`, on). After the
+6b. **The question check (v3.5)** ([`sql_checks.py`](../src/policy_rag/sql_checks.py), `sql.check_question`). v3.6
+   replaces it with the reading check (6c). After the
    query runs, code compares its choices with the question, using only the schema card (printed headings, listed
    values, printed ages, the places of each tier). No word lists.
    - Each value column must be picked by an amount the question writes: the heading names it (`10 lakh`) or its
@@ -180,6 +181,23 @@ searched like the rest of the policy. Instead of fixed queries, the answer model
    (an amount no column prints, a plan the table does not list) is "not in the tables", decided by code. A place the
    policy does not list by name is the model's judgement: the rows are kept, and a note written by code says which
    tier was used and why. The note is in the rows' passage and is added to the end of the answer.
+6c. **The reading check (v3.6)** ([`sql_reading.py`](../src/policy_rag/sql_reading.py), prompt `sql_v3`,
+   `sql.reading_check`). The v3.5 question check re-read the question with patterns. On the core 80 it refused 5
+   correct queries, and it also caught 6 real mistakes. In v3.6 the model's query reply also carries a `reading`:
+   for every value the query uses to choose rows or columns, the column, the value and the question's own words for
+   it. Code checks four things:
+   - the words are in the question;
+   - they mean the value: names are matched with rapidfuzz against the names the tables list, and numbers are read
+     from digits or number words with text2num, with lakh and crore as units and months as years;
+   - the query uses exactly the values read, and reads nothing the question does not state;
+   - the tables print the value.
+
+   It blocks only on evidence of a disagreement. A disagreement goes back to the model with the reason, through the
+   retries above.
+   - *Places and tiers:* a place the policy lists decides its tier, even when the question states another tier. A
+     place the policy does not list, read into the tier that lists its places by name, is sent back once with the
+     policy's rule.
+   - *Words it cannot read* (a number in another language) become a note that the answer shows.
 7. **Arithmetic in code.** The model only fetches numbers. Differences (two rows, or two amounts of one row),
    totals and amounts after a discount (an amount and a percentage from another table) are computed by code in
    Decimal from the returned rows, never by the model. A difference is always the higher amount minus the lower,
@@ -188,7 +206,8 @@ searched like the rest of the policy. Instead of fixed queries, the answer model
    by its printed heading and the condition that picks its row.
 8. **Result block.** The rows for the answer model's context, each value under its printed heading (amounts with
    Indian digit grouping, discounts with `%`), with the query, the printed titles, pages, introducing sentences and
-   footnotes, and the calculations. The text chunks linked to the tables (`read_with`, `introduced_by`, …) come with it, and
+   footnotes, and the calculations. Since v3.6, a footnote that starts with a mark (such as `*`) is kept only when a
+   row read carries the mark: before, a premium for age 35 came with the footnote printed for the ages marked `*`. The text chunks linked to the tables (`read_with`, `introduced_by`, …) come with it, and
    `verify(answer)` lists figures in an answer that are in neither the rows, the passages nor the question.
 
 Measured on its own question set with `policy-rag evaluate-sql` ([`sql_eval.py`](../src/policy_rag/evaluation/sql_eval.py)):
@@ -259,14 +278,16 @@ calculations and "is X covered if Y" questions.
 ## 7. The pipeline graph
 
 [`pipeline.py`](../src/policy_rag/pipeline.py) wires the steps as a [LangGraph](https://github.com/langchain-ai/langgraph)
-state graph: `condense → retrieve → tables → rerank → gate → answer | no_answer` (`tables` does nothing unless the
-table route is on, section 3b). Each node reads and writes one shared state
+state graph: `condense → retrieve → tables → sql → ask | rerank → gate → answer | no_answer`. `tables` does
+nothing unless the table route is on (section 3b, v3.4), and `sql` nothing unless the SQL step is on (section 3c);
+when the SQL step asks for a missing detail, its question is the reply (`ask`). Each node reads and writes one shared state
 (question, candidates, scores, context groups, answer, generation record, errors). `condense` does nothing unless
 earlier turns of a conversation are passed (next section). On CUDA out-of-memory, the answer node retries once with a
 1,000-token context. Errors are recorded in the state instead of stopping a long evaluation run.
 
-The graph is deliberately linear. Further steps, such as a second retrieval round or a calculator, would be new nodes
-and edges in the same graph. None of them is implemented; the evaluation is there to show whether such a step helps.
+The graph is deliberately linear. Further steps are new nodes and edges in the same graph. The v3.7 policy
+calculator (pull request #26) is built this way: a node in the SQL step's place. It is not merged, because on the
+core 80 it was not better than v3.6 ([experiments.md](experiments.md#13-sql-tables-the-v36-fixes-and-the-calculator-on-the-core-80)).
 
 ## 7b. Follow-up questions (conversation memory)
 

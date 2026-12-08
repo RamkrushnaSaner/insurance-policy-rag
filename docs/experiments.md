@@ -28,7 +28,8 @@ this large between two systems if they were really equally good, counting only t
 | 10 | [R1: table cards, on fresh v3](#10-r1-table-cards-on-fresh-v3) | 12–13 Nov 2026 | 94 vs 88 of 107 fully correct; table questions 26 vs 18 (9 fixed, 1 broken, p = 0.02); checks against a person: kappa 0.52 (rule: ≥ 0.7) | not adopted: the check on the checks failed | this page |
 | 11 | [Final round: R1 against v3.4, on fresh v4](#11-final-round-r1-against-v34-on-fresh-v4) | 13–15 Nov 2026 | table questions judged by a person 24 vs 20 (6 fixed, 2 broken, p = 0.29); text 42 vs 40; declines 8/8 for both | **not adopted: v3.4 stays**; the last decision | this page |
 | 12 | [Evaluation of v3.4 on every question set](#12-evaluation-of-v34-on-every-question-set) | 15 Nov 2026 | 255/329 = 77.5% fully correct on new questions (95% CI 73–82%); 101/113 on the development set | – (no change) | [`results/final_evaluation/`](../results/final_evaluation/) |
-| 13 | [Live-system test: v3.6 on 50 medium questions](#13-live-system-test-v36-on-50-medium-questions) | 8 Dec 2026 | 48/50 = 96.0% fully correct (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end | – (measurement only) | [`results/live_test_medium50/`](../results/live_test_medium50/) |
+| 13 | [SQL tables, the v3.6 fixes and the calculator, on the core 80](#13-sql-tables-the-v36-fixes-and-the-calculator-on-the-core-80) | 24 Nov – 7 Dec 2026 | v3.5 39/80 (18 critical) → v3.6 51/80 (6 critical): 15 fixed, 3 broken, p = 0.008, on the questions the fixes came from; v3.7 calculator 49 and 50/80 | v3.6 is the current system; fix 2 and the calculator not adopted | [`results/core80_stages/`](../results/core80_stages/) |
+| 14 | [Live-system test: v3.6 on 50 medium questions](#14-live-system-test-v36-on-50-medium-questions) | 8 Dec 2026 | 48/50 = 96.0% fully correct (95% CI 87–99%): text 28/30, tables 20/20, no critical error; median 74.6 s per question end to end | – (measurement only) | [`results/live_test_medium50/`](../results/live_test_medium50/) |
 
 ## 1. Baseline
 
@@ -285,7 +286,47 @@ used. The failures left in both systems are in context selection and in the answ
   scorecard, the reading of the failures, the sha256 of every input).
 - **Reproduce.** `scripts/export_final_evaluation.py` with the private run files (command in the results folder).
 
-## 13. Live-system test: v3.6 on 50 medium questions
+## 13. SQL tables, the v3.6 fixes and the calculator, on the core 80
+
+- **Objective.** Replace v3.4's weakest part, table questions answered by hand-written patterns, and correct what the
+  first runs of the new design got wrong.
+- **Method.** A new question set for the SQL-table design, `optima_secure_sqlrag_v1` (24 November 2026: 127
+  questions in six categories, each with an expected behaviour), of which the core 80 were run and read during
+  development and 47 are held back.
+  - *v3.5:* the numeric tables became SQL tables read with model-written, checked SQL (migration 003, the SQL step).
+  - *v3.6:* two fixes were found by reading v3.5's answers. Fix 1 puts a footnote only on the rows it is printed for.
+    Fix 3 makes the model state the question's words for every value, which code checks. Fix 3 had two versions.
+  - *Not adopted:* fix 2, ages as numbers (migration 004).
+  - *v3.7:* then the policy calculator (pull request #26), run twice.
+  - *Grading:* every stage answered all 80 questions afresh on a T4. The saved answers were re-graded with the same
+    checks and answer keys v1.2 (`scripts/export_core80.py`).
+- **Result.**
+
+  | Stage | Fully correct | Critical |
+  |---|---|---|
+  | v3.5 | 39/80 | 18 |
+  | v3.5 + fix 1 | 42/80 | 12 |
+  | + fix 2 (not adopted) | 46/80 | 11 |
+  | fix 1 + fix 3, first version | 46/80 | 9 |
+  | **v3.6: fix 1 + fix 3, second version** | **51/80 (95% CI 53–73%)** | **6** |
+  | v3.7 calculator, first run | 49/80 | 2 |
+  | v3.7 calculator, second run | 50/80 | 4 |
+
+  - **v3.5 → v3.6:** 15 fixed, 3 broken (McNemar p = 0.008).
+  - **v3.6 → calculator (second run):** 14 fixed, 15 broken.
+  - **v3.6 by category:** table lookups 13/14, text rules 14/17, traps 15/22, missing detail 5/8, a table value
+    with a rule 3/11, ambiguous 1/8. It gave every reading for 2 of 12 questions that need it.
+- **Decision.** v3.6 is the system every later test uses. Fix 2 was undone. The calculator is not merged: it is not
+  better on this set.
+- **Limitations.**
+  - *Development results:* the fixes were found on these questions, so v3.6's 51/80 is optimistic for new ones. The
+    47 held-back questions have not been run.
+  - *One run per stage:* the replies are regenerated each time, so part of each difference is run-to-run variation.
+  - *The keys:* written by the AI assistant. Keys v1.1 and v1.2 were made after reading runs, though each change
+    applies a general rule or the item's own written rule.
+- **Evidence.** [`results/core80_stages/`](../results/core80_stages/).
+
+## 14. Live-system test: v3.6 on 50 medium questions
 
 - **Objective.** Measure the live system (`main` at `9721f35`,
   [`configs/experiments/v36.yaml`](../configs/experiments/v36.yaml)) on new questions of medium difficulty: answer
