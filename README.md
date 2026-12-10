@@ -33,6 +33,17 @@ and the published results.
 
 [How it works](#how-it-works) has the details.
 
+**Built with free and open resources.** Every model is open-weight, and every library and the database are open
+source. Everything runs on Colab's free T4 and Neon's free tier, with no paid API, so there was no spend on compute,
+the database or APIs. Getting here took:
+- six and a half weeks of the package (24 October to 8 December 2026) after earlier notebook versions;
+- seven versions;
+- 14 written-up experiments, including seven ideas built, measured and set aside;
+- 963 questions written and keyed in 14 sets.
+
+[docs/free_and_open_resources.md](docs/free_and_open_resources.md) records what it took and what it achieved. No
+proprietary model has been compared on the same questions, so no claim is made that it matches them.
+
 ## Results
 
 **v3.6 answers 48 of 50 new medium-difficulty questions fully correctly** (96%, 95% CI 87–99%), with no critical
@@ -330,8 +341,8 @@ insurance-policy-rag/
 ├── notebooks/             Colab quick start; live_system_test_medium50.ipynb (tests v3.6, read-only)
 ├── tests/                 516 tests with stand-in components and the published results (no GPU, no downloads;
 │                          49 of them need a Postgres, run in CI on one database at migration 002 and one at 003)
-├── docs/                  how it works, evaluation method, experiments, final evaluation of v3.4, adding a policy,
-│                          extending
+├── docs/                  how it works, evaluation method, experiments, final evaluation of v3.4, built with free and
+│                          open resources, adding a policy, extending
 └── data/                  your chunk file goes here (not in git; see data/README.md)
 ```
 
