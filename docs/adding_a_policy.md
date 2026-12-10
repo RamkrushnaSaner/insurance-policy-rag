@@ -133,3 +133,19 @@ for an employee discount): when a question states that one but not the others, t
 
 **The rule file quotes the policy, so it stays out of git**, like the chunk file: keep it under `data/` (ignored by
 git) or with your other private policy files.
+
+## Several policies at once
+
+Each chunk file is a document with its own id (`documents` in the config). Section numbers, title pinning and
+neighbour expansion are kept separate per document, and a question can be limited to some documents
+(`--document <id>`, or `rag.ask(q, documents=[...])`). With more than one document loaded, every passage label starts
+with the policy name and the prompt gets one extra rule: answer for the policy the question names, and say which
+policy each statement comes from. With a single document the prompt is exactly the published one.
+[`configs/two_policies.example.yaml`](../configs/two_policies.example.yaml) is a template.
+
+What is **not** there yet:
+
+- a chunker for other PDF layouts (each insurer's documents need their own, writing the same fields; see
+  the chunk file above);
+- a test set for a second policy;
+- any evaluation of choosing between policies. Every published result is for one policy.

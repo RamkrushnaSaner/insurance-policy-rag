@@ -1,319 +1,103 @@
 # Changelog
 
-## Unreleased: v3.7, the policy calculator
+## Unreleased: v3.7, the policy calculator (in progress)
 
-- **Built with free and open resources** ([`docs/free_and_open_resources.md`](docs/free_and_open_resources.md)).
-  A record of what the project took and what it achieved:
-  - *The stack:* every model, library and service, with its licence. There was no spend on compute, the database or
-    APIs.
-  - *The effort:* the versions and dates, the 14 experiments, 963 questions in 14 sets, the pull requests (including
-    three reverted approaches) and GPU time per run.
-  - *The limits:* how each limit of a free T4 was handled, with its measurement, and the seven ideas set aside.
-  - *Where it stands:* the current results.
+The calculator is meant to answer calculation questions with code instead of model-written SQL. The model fills in a
+question's details (plan, places, ages, Sum Insured, discounts), and an engine applies the policy's rules from a
+checked rule file.
 
-  It states plainly that no proprietary model has been compared on the same questions. Linked from the README.
-  Documentation only.
+- **The rule file and its check** ([#23](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/23), [#24](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/24); `policy-rag check-rules`,
+  [docs](docs/adding_a_policy.md#4-a-rule-file-for-the-policy-calculator-v37)).
+  - *What it holds:* the policy's rules in one YAML file per policy: tiers, entry ages, Sum Insured options,
+    discounts, check-up limits and the deductible. Each rule has its section, a status and the policy's own words.
+  - *The check:* `check-rules` fails on any quote, number, name or printed cell the ingested policy does not contain.
+  - *Privacy:* the file quotes the policy, so it is kept private. The repository has the format, the check and tests
+    with an invented policy.
+- **The engine** ([#25](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/25); [`calculator/`](src/policy_rag/calculator/)). Seven operations, with no model call:
+  1. resolve each detail by the rules;
+  2. fill in or ask for what is missing;
+  3. look up the printed tables;
+  4. check eligibility;
+  5. apply discounts in order;
+  6. compare;
+  7. check the question's premise.
 
-- **Repository brought up to date with the current system, v3.6.** The README now covers four things:
-  - *What is current:* v3.6 on `main`, v3.7 in progress, v3.4 the last release.
-  - *Results and limitations:* v3.6's results and where it fails, with the v3.4 results kept as the earlier system.
-  - *The pipeline:* the v3.6 pipeline diagram and how to run v3.6.
-  - *The history:* v3.5 and v3.6 added.
+  Tested on an invented policy (6 of 6 planted mistakes caught) and, privately, against 30 figures read from the
+  policy, including both premium illustrations to the rupee.
+- **The calculator in the pipeline** ([#26](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/26), open, [`v37.yaml`](https://github.com/RamkrushnaSaner/insurance-policy-rag/blob/v3.7-calculator-step/configs/experiments/v37.yaml)
+  on its branch): 49/80 and then 50/80 on the core 80, against v3.6's 51 (14 fixed, 15 broken), with fewer critical
+  errors (4 against 6). It is not merged ([experiment 13](docs/experiments.md#13-sql-tables-the-v36-fixes-and-the-calculator-on-the-core-80)).
+- **Grader: bold markers no longer hide a refusal** ([#22](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/22)). The refusal, hedge and yes/no checks read answers
+  without `**` and `__`. One verdict changed across the five v3.6 stages: a refusal that had passed. It is used with
+  the private answer keys v1.2.
+- **Evaluation and documentation** ([#27](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/27), [#28](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/28), [#29](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/29), and this clean-up).
+  - *The live-system test notebook* and its first result: v3.6 on 50 new medium questions, 48/50 (95% CI 87–99%),
+    with a median of 74.6 s per question ([`results/live_test_medium50/`](results/live_test_medium50/)).
+  - *The core-80 results* of every SQL-table stage, re-graded the same way ([`results/core80_stages/`](results/core80_stages/)).
+  - *The repository brought up to date* with v3.6.
+  - *[Built with free and open resources](docs/free_and_open_resources.md).*
+  - *A shorter README*, with its long sections moved into `docs/`, and an evaluation guide reduced to the method.
 
-  `docs/how_it_works.md` describes the SQL step as part of the current system, with the reading check and the
-  footnote fix. `docs/experiments.md` has experiments 13 and 14, and `data/`, `db/`, `docs/evaluation.md`,
-  `docs/final_evaluation.md` and `results/README.md` say which system they describe. Documentation and evidence only.
-- **The core-80 results of every SQL-table stage, published**
-  ([`results/core80_stages/`](results/core80_stages/), [`scripts/export_core80.py`](scripts/export_core80.py)). The
-  saved answers of v3.5, each v3.6 fix and the two v3.7 calculator runs were re-graded with this repository's checks
-  and answer keys v1.2 (private), with scores only:
-  - v3.5 39/80 (18 critical), v3.6 51/80 (6 critical): 15 fixed, 3 broken, p = 0.008;
-  - fix 2 46/80, not adopted;
-  - the calculator 49 and 50/80.
+## Unreleased: v3.6, the current system
 
-  These are development questions: the v3.6 fixes were found on them. Nothing was generated.
-- **The live-system test and its first result** ([`notebooks/live_system_test_medium50.ipynb`](notebooks/live_system_test_medium50.ipynb),
-  [`scripts/export_live_test.py`](scripts/export_live_test.py), [`results/live_test_medium50/`](results/live_test_medium50/)).
-  A Colab notebook that tests the live system on a private question set:
-  - *Running:* it streams each question through the compiled pipeline and times every stage, then grades the same
-    answers with `Evaluation` and HHEM.
-  - *Reporting:* it reports answers, retrieval, the SQL step, time and failures.
-  - *Read-only:* it stops unless both database logins are read-only, and it fingerprints the database, the code and
-    the inputs before and after the run.
+Two fixes found by reading v3.5's answers on the SQL set's core 80. Together they take v3.5's 39/80 (18 critical) to
+**51/80 (6 critical)**: 15 fixed, 3 broken, McNemar p = 0.008, on the questions the fixes came from
+([experiment 13](docs/experiments.md#13-sql-tables-the-v36-fixes-and-the-calculator-on-the-core-80)). On 50 new
+medium questions, v3.6 answers 48 ([experiment 14](docs/experiments.md#14-live-system-test-v36-on-50-medium-questions)).
 
-  First result, v3.6 (`main` at `9721f35`) on 50 new medium questions: 48/50 fully correct (95% CI 87–99%), with
-  text 28/30, tables 20/20 and no critical error. The median time is 74.6 s per question end to end. The two failures,
-  read one by one: a key too narrow for a correct answer, and a wrong section number in an otherwise right answer.
-  Measurement only: no change to the system.
+- **Fix 1: a footnote only for the rows it is printed for** ([#18](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/18); `sql_step.scope_footnotes`). A premium
+  for any age used to come with the footnote printed for ages 66 and above, and 5 answers repeated it as a
+  condition. Now a footnote that starts with a mark is kept only when a row read carries the mark.
+- **Fix 3: the model's reading, checked by code** ([#21](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/21); prompt `sql_v3`, [`sql_reading.py`](src/policy_rag/sql_reading.py),
+  [`v36.yaml`](configs/experiments/v36.yaml)). With each query the model gives, for every value it uses, the
+  question's own words.
+  - *What code checks:* that the words are in the question and mean the value (names matched with rapidfuzz, numbers
+    read with text2num), and that the query uses exactly those values.
+  - *What it replaces:* v3.5's pattern-based question check, which refused 5 correct queries.
+  - *The second version:* after the first core-80 run, four faults of the check itself were fixed. A listed place
+    now decides its tier, and an unlisted place read into a named-places tier is sent back once.
+  - *Dependencies:* `rapidfuzz` and `text2num` join the `db` extra.
+- **Not adopted: fix 2, ages also as numbers** ([#19](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/19), migration 004, closed). It scored 46/80, and the new
+  columns misled one answer into a maximum renewal age the policy does not have. The migration was undone.
 
-- **Grader: bold markers no longer hide a refusal** ([`evaluation/checks.py`](src/policy_rag/evaluation/checks.py),
-  `plain_md`). An answer such as "the premium is **not specified** in the provided policy text" was not read as a
-  refusal, because the bold markers broke the pattern; when it also quoted the figure, it passed. The refusal, hedge
-  and yes/no checks now read the answer without `**` and `__`; the fact, figure and must-not checks are unchanged.
-  Re-graded offline on the saved answers of the five v3.6 stages (no model calls; the re-grade with the old code
-  reproduces every stored verdict): one verdict changes, a refusal that had passed. Measurement only: no change to
-  the system. Used together with answer keys v1.2 (kept private with the test set), which make six items follow
-  their own written pass and critical rules.
-- **The rule file and its check** ([`calculator/rules.py`](src/policy_rag/calculator/rules.py), `policy-rag
-  check-rules`; [docs](docs/adding_a_policy.md#4-a-rule-file-for-the-policy-calculator-v37)). Step 2 of the
-  calculator: the policy's rules (tier by city, entry ages and family size, Sum Insured options per plan, tenure,
-  the plans with printed premiums, every discount with its conditions and cap, check-up limits, the aggregate
-  deductible and its waiver, and the Schedule of Benefits) are written once, in a YAML file per policy, each with its
-  section, a status (stated, illustrated, not stated, conflict) and the policy's own words. `check-rules` reads the
-  active version from the database and fails on any quote not in the ingested text, any number or name not in its
-  rule's quotes, any value mapped to a printed column whose heading does not show it, and any table, column or
-  printed cell that does not exist. The rule file quotes the policy, so it is kept private like the chunk file; the
-  repository has the format, the check and tests with an invented policy. Nothing reads the rule file yet: no change
-  to the system.
+## Unreleased: v3.5, numeric tables as SQL
 
-- **The calculator's engine** ([`calculator/engine.py`](src/policy_rag/calculator/engine.py), `details.py`,
-  `tables.py`). Step 3 of the calculator: a question's details in (what is asked, the plan, places, ages, Sum
-  Insured, policy type, deductible, tenure, discount conditions), a result block out, with no model call. Seven
-  operations in a fixed order: resolve by rule (place to tier, age to printed row, Sum Insured to column), fill or
-  ask (a detail not stated takes every value, up to 8 labelled figures; a premium without ages is always asked),
-  look up the printed tables, check eligibility (each failed check is a stated condition), apply discounts (each
-  kind in its own step; kinds the policy does not say how to combine are shown separately, with no single total),
-  compare (a difference in words, a percentage from both sides, lowest and highest), and check the premise (a stated
-  tier, Sum Insured or benefit the rules contradict). A place the rules do not list, read into a tier that lists its
-  places by name, is sent back once, as the reading check does. Tested on an invented policy (50 tests, 6 of 6
-  planted mistakes caught) and, privately, on the real rule file and tables against 30 figures read from the PDF,
-  including both premium illustrations of Section 15 to the rupee. Nothing calls the engine yet: no change to the
-  system.
+v3.4's weak point was table questions (58% correct on new questions). v3.5 keeps the three numeric tables as SQL
+tables, read with SQL that the answer model writes and code checks.
 
-## Unreleased: v3.6, system fixes from the core-80 review
-
-- **Fix 1: a footnote reaches the answer only for the rows it is printed for** ([`sql_step.py`](src/policy_rag/sql_step.py),
-  `scope_footnotes`). Before, the SQL step's block printed every footnote of every printed table it read, so a
-  premium for any age came with "*Only for Renewal Purposes", which the policy prints only for the ages marked *
-  (66 and above); the answer model repeated it as a condition of the premium (5 core-80 answers). Now a footnote
-  that starts with a mark applies only when a row read carries the mark: in a returned value or a value the query
-  chose rows by. When the query neither returns nor chooses rows by the marked column, the footnote is kept with
-  its scope stated. A footnote without a mark still applies to the whole table. Replayed on the core-80 run's 35
-  answered queries: the renewal footnote stays for the 3 that read a marked age (66*, 70*, >=90*) and is dropped
-  for the 23 that read ages up to 65. No schema change, no prompt change.
-- **Fix 3: the SQL step's reading, checked by code** ([`sql_reading.py`](src/policy_rag/sql_reading.py), prompt
-  `sql_v3`, `sql.reading_check`; [`configs/experiments/v36.yaml`](configs/experiments/v36.yaml)). The v3.5 question
-  check re-read the question with patterns (digits only, plan names spelled exactly, any listed place anywhere in the
-  question taken as where the person lives, every amount taken as a Sum Insured) and refused 5 correct core-80
-  queries; it also caught 6 real mistakes. Now the model's query reply carries a `reading`: for every value it
-  uses to choose rows or columns, the column, the value and the question's own words for it. Code checks that the
-  words are in the question, that they mean the value (names matched with rapidfuzz against the names the tables
-  list, word for word; numbers from digits or number words with text2num; lakh and crore as units; months as
-  years), that the query uses exactly the values read and reads nothing the question does not state, and that the
-  tables print the value. It blocks only on evidence of a disagreement; words it cannot read (a number in another
-  language) become a note the answer shows. Rehearsed on a local copy of the tables (as migration 003 made them) with the model's own
-  first queries from the core-80 run: the 5 refused queries pass and the 6 mistakes are still caught. Misspellings
-  generated from the tables' own plan and place names (294) are matched to their name except one ('nrc' for NCR,
-  read as an unlisted place); no other place or plain word matched a listed name. Off by default: `v35.yaml` and
-  the published results are unchanged. `rapidfuzz` and `text2num` join the `db` extra.
-  - **Second version, after the first core-80 run of fix 3** (47/80 against fix 1's 46/80; the four questions it
-    was made for passed: a misspelt plan, an age range next to a tier number, a budget, an age in months). The run
-    showed four faults of the check itself, each fixed in code; the prompt `sql_v3` is unchanged, so the model's
-    first replies are the same.
-    1. Words read with a column of a table the query does not read were refused (the plan, or the Sum Insured read
-       with the premium table's column, for a deductible discount): 3 correct answers lost. Now any table's column
-       is accepted in the reading, and the Sum Insured and the plan read with any table's column choose the
-       discount column too (one policy has one Sum Insured).
-    2. A tier the question stated was put above the place it named: a question that gave a listed place the wrong
-       tier pushed a correct query to the wrong tier (a critical error). Now a place the policy lists decides its
-       tier: a query that reads that tier is accepted, with a note that the question's tier differs; a query that
-       reads the stated tier is sent back once with the policy's rule, and if kept, accepted with a note.
-    3. A place the policy does not list, read into the tier that lists its places by name, only got a note, and a
-       city not on the list was priced as Tier 1. Now the query is sent back once with the rule (every place not
-       listed is in the tier for all others); a reply that keeps the tier (a listed place under another name, or a
-       town inside a listed region) is accepted with the note as before.
-    4. The check ran after the query, so a query with no rows got only "no rows", and the check's message naming
-       the printed age row (an age printed with a mark, or covered by the last row '>=N*') never reached the model
-       (1 answer and 1 more SQL-step result lost). Now the check runs first; a value the query compares with a listed column that the tables
-       do not list is named with the printed value closest to it (also in the "no rows" message); a database error
-       found while the check refuses is added to the same message.
-    Also: the message "read every column it could mean" names the columns; a note is written for each place with
-    its own tier only (two contradictory notes before); no note on the Sum Insured when the query reads every
-    column. Replayed on the 88 SQL replies of the run (local copy of the tables, migration 003): of the first
-    replies, the one with a wrongly stated tier now passes, the one reading the wrong discount column is told the
-    right one, the two discount queries whose reading gave no Sum Insured are still sent back (now naming the
-    columns), the three with an unlisted age row get the printed row, and three that read an unlisted place as
-    Tier 1 are sent back once (two wrong, one an old name of a listed city).
-- **Not included: fix 2, the printed age also as numbers** (migration 004, PR #19, parked). Tested on core-80
-  after fix 1: the SQL step used the new `age_from` / `age_to` columns in 2 of 80 queries, the question they were
-  for (premiums after age 85) still failed, and in one answer the SQL step's alias `age_to AS max_age` led the answer
-  model to state a maximum renewal age the policy does not have. The stage's other changes were run-to-run
-  variation of the regenerated SQL replies (7 of 33 queries identical). Numbers for ages belong with query templates
-  written by code (correction C3 of the system review), not with model-written SQL; the migration was undone.
-
-## Unreleased: v3.5, numeric tables as SQL (step 4 of the v3.5 plan)
-
-Nothing changes unless a config asks for it; the SQL step is not yet in the pipeline (step 6).
-
-- **Migration 003** ([`db/migrations/003_numeric_tables_sql.sql`](db/migrations/003_numeric_tables_sql.sql)), byte for
-  byte the file applied to the development database: drops the typed tables of 001 and 002; keeps the three numeric
-  tables (premiums, check-up limits, deductible discounts) as SQL tables in their printed layout; schema
-  `policy_sql` with views of the active version, the reference text of each table and the printed column headings;
-  group `rag_sql` (reads `policy_sql` only); the chunk link `read_with`. Every other printed table is now text
-  chunks with vectors.
-- **SQL step** ([`sql_step.py`](src/policy_rag/sql_step.py), `sql.*`, off by default): a gate for premium,
-  check-up and deductible questions; a schema card read from the database; a prompt (`prompts.SQL_TEMPLATES`,
-  `sql_v1`) asking the answer model for one JSON reply (`query`, `ask`, `not_in_tables`, `text_only`); sqlglot checks
-  (one SELECT, policy tables only, listed functions only, no constants, no locks or INTO, at most 50 rows); EXPLAIN
-  then the query, read-only with a 5-second timeout, as a `rag_sql` login (`SQL_DATABASE_URL`); up to two corrected
-  replies; a result block with printed headings, pages and footnotes, the linked text and a figure check.
-- `Database.query_columns` (column names and rows, SQL sent as it is); a statement that fails on a working
-  connection (e.g. cancelled at the timeout) is no longer run a second time on a new connection.
-- `sql.enabled` and `tables.enabled` cannot both be on (after 003 the table route has nothing to read).
-- `sqlglot>=27,<31` joins the `db` extra (tested with 27.29 and 30.31).
-- **SQL step evaluation** (step 5; [`evaluation/sql_eval.py`](src/policy_rag/evaluation/sql_eval.py),
-  `policy-rag evaluate-sql`, [`configs/experiments/v35_sql_step.yaml`](configs/experiments/v35_sql_step.yaml)):
-  runs the SQL step on its own question set (kept private: it holds the policy's figures) and grades each reply
-  by type: lookups and calculations must return the expected printed values (a calculation's result computed in
-  SQL), questions missing a detail must be asked back, values the tables do not hold must be declined, wording
-  questions must not be blocked, and other questions must be skipped by the gate. Rows without the expected
-  values, or for a value the tables do not hold, are critical. The held-out half is fingerprinted, and its
-  targets are part of the question set, fixed before it runs. Saved rows keep numbers as numbers, and text
-  cells (a printed age) never count as values. 28 tests.
-- **SQL step, revised after the first dev run** (dev half of the question set only; the held-out half was not run).
-  The first run (prompt `sql_v1`) passed 10/18 lookups and 0/7 calculations, with 6 critical rows. Causes and changes:
-  - results of calculations were not computed (6 of 7 returned only the inputs): prompt `sql_v2` asks for the result
-    as its own column, with its inputs;
-  - lakh read as the wrong column or amount (50 lakh as `si_500000`, 5 lakh as 50,000): the card writes amounts of a
-    lakh or more with their lakh/crore value (`Sum Insured 5,000,000 (50 lakh)`), lists the values of columns that
-    hold few (deductible amounts, limits, discounts), and the prompt gives the conversion;
-  - an age compared as a text range (`BETWEEN '66*' AND '89*'`, 26 rows): ages are listed as separate values
-    (`'66*', '67*', ... '89*'`), and the checks refuse BETWEEN, <, > on text columns;
-  - a general city classification instead of the policy's tiers, an amount outside a column's printed amounts
-    (30 lakh read as "20, 25 & 50 Lakhs"), a column split at 20 lakh read on the wrong side, a wording question
-    declined as not in the tables: one rule each in `sql_v2`;
-  - the gate missed all 4 loosely worded questions. No word list foresees every wording, so the gate gains a second
-    half instead of more words: closeness (cosine, with the v3.4 embedder) between the question and the tables'
-    reference text (descriptions, printed titles, introducing sentences, column headings), recorded for every
-    question. Its threshold (`sql.gate_similarity`) is set by a rule fixed before the run (`evaluate-sql
-    --calibrate-gate`): the lowest threshold at which at most 10% of the questions not about the tables pass, with
-    the dev questions about the tables as positives and, as negatives, the dev controls and the 113-question
-    development set without the sections the tables come from or link to. The held-out half is never used. The word
-    list keeps its words and one general rule: a common money word ("cost", "price", "pay") with a plan name or an
-    age.
-  - the prompt's rules use invented example values, so no rule is written for one question, and one rule covers
-    every category the tables list (plans, tiers and their places, policy types): never an outside classification.
-  - `sql_v1` is kept for the record; `sql.template` defaults to `sql_v2`.
-- **Arithmetic in code** (after the held-out run of step 5, where the calculations missed their target): the model
-  only fetches the numbers; code computes, in Decimal, from whatever rows come back:
-  - with two rows, the difference of each amount column (higher minus lower, naming both rows) and the total;
-    with up to 8 rows, the total;
-  - in one row, the difference of two amount columns of the same table (two Sums Insured);
-  - in one row, an amount less a percentage from another table (a premium after a discount), and the amount
-    taken off.
-
-  Amount and percent columns are recognised by their printed headings; columns that chose the rows (= or IN in the
-  query) and columns the model computed are never calculated with. The calculations go into the result block, so
-  the figure check accepts them, and grading counts them. Aliases made in subqueries now keep their printed
-  heading. The prompt is unchanged (`sql_v2`).
-  - Replayed on the saved runs (same model replies, code added; not a test, since the change was made after
-    seeing them): held-out calculations 3/7 → 6/7, dev run 1 0/7 → 6/7. The two critical held-out rows are
-    unchanged: one difference with the opposite sign (S045) and one amount outside a column's printed amounts
-    (S075, the coverage check, planned for later).
-  - The change will be judged on new questions (the table questions of the fresh set in step 7).
-- **Differences by size** (after the held-out run of step 5):
-  - Grading: a calculated difference counts by its size, whichever way round it was subtracted. The test set's
-    order of subtraction was arbitrary, and two held-out answers had the right amount with the opposite sign
-    (S044, S045). The owner accepted this correction after the run: step 5's held-out
-    result is calculations 5/7 with 1 critical row (S075), and every target is met (as run: 3/7 with 2 critical
-    rows). No dev result changes.
-  - The SQL step: when the query subtracts by itself (`a - b AS difference`), code adds the size of the result and
-    which side is larger, each side described by its printed heading and the condition that picks its row
-    (`difference = Rs -1,300 is (Sum Insured 500,000 ... where ... tier = 2 ...) minus (... tier = 1 ...): the
-    second is larger, by Rs 1,300`). The answer no longer has to read a sign, and the figure check accepts the size.
-    Replayed with arithmetic in code (not a test): held-out calculations 7/7, 1 critical row (S075). Judged with
-    arithmetic in code on the fresh set's table questions in step 7.
-- **The SQL step in the pipeline** (step 6; [`configs/experiments/v35.yaml`](configs/experiments/v35.yaml)): a graph
-  node after the search.
-  - When rows come back, the result block is the first context passage, the text linked to the tables read is pinned
-    after it, and the rows open the gate.
-  - When a detail is missing, the step's question is the reply (route `ask`); in a conversation, the next message
-    completes the question.
-  - When the tables hold no value, a one-line note says so and the text passages answer (never a forced decline).
-  - Figures of an answer that are in neither the context nor the question are replaced by the rows written out
-    plainly (`sql.on_unsupported_figures: rows`).
-  - Evaluation runs record what the step did per question, count an `ask` as not answered (as declined when the
-    policy does not answer), and read the printed cells of the numeric tables as part of the document.
-  - `v35.yaml`: the 187-chunk file, Qwen3 vectors in Postgres, the SQL step with prompt `sql_v2` and gate closeness
-    0.678 as frozen in step 5.
-- **Repository brought up to date:** README, `data/README.md`, `db/README.md`, the v3.4 database configs and
-  `docs/how_it_works.md` say what v3.5 changes and that v3.4 needs a database with v3.4's data (the project's Neon
-  database moved to v3.5 on 16 November 2026; v3.4's data stays on a snapshot branch). Removed: the archived
-  single-notebook version (v3.2; still in the git history, linked from the README) and `requirements.txt` (the
-  same as `pip install -e ".[models,ingest]"`; `requirements-lock.txt` stays). References to merged branches now
-  name the release instead.
-- Tests: 51 without a database (gate, card, reply parsing, SQL checks, retries, result block, config), 4 opt-in tests
-  on a Postgres at migration 003 (`POLICY_RAG_TEST_DATABASE_URL_V35`: card, answers, the `rag_sql` login's
-  permissions, the timeout). CI keeps a database at 002 for v3.4 and one at 003 for v3.5, and installs the `db`
-  extra in the unit-test job.
-- **Measurement corrections** (Critical 1 of the v3.5 correction plan; nothing changes in how questions are answered):
-  - Checks: a known-false pattern inside a denied clause does not count ("does not apply to ..."); a section named
-    in a clause that excludes it is not off scope (copying its text still is); an amount in lakh or crore also
-    matches its digit forms. Re-scored without new answers: the v3.5 development run 91 → 94/113 (G05, X01, T01),
-    v3.4 on the development set 101 → 102/113 (L04), v3.4 on the four fresh sets unchanged
-    ([evaluation.md](docs/evaluation.md#check-corrections-november-2026)).
-  - The thinking text is saved for every answer. Before, it was erased whenever the model ended its thinking by itself,
-    so only the 7 to 8 traces per run that hit the budget survived.
-  - Comparing a change with its baseline loads the baseline's answer cache (`--resume-from`), so answers the change
-    did not touch stay identical; between sessions, 10 of 31 identical prompts had given different answers.
-- **Reverted: the SQL step's question no longer ends the answer** (Critical 2 of the correction plan, pull request
-  #11). It missed its success criteria, and by the plan's rule a step that misses them is reverted. When the SQL step
-  asks for a missing detail, the reply is again only its question:
-  - The 113 questions scored 95 (94 before): M02 was answered, and no other answer changed.
-  - Of the 14 premium questions without an age, S053 quoted the policy's example premiums for ages 65 and 75 without
-    their 10 lakh Sum Insured. S051, S054 and S058 said things the policy contradicts: that Mumbai is not covered, that
-    there is no Optima Super Secure plan, and that the tables state only 10 lakh.
-  - When the step asked by mistake on a question about how a benefit works, the answer ended with an unrelated
-    question (G09, M02).
-  - The model's choice to ask cannot tell a figure question missing a detail from a benefit question. Critical 3 (code
-    checks on each table request) is to make that distinction before the reply to a missing detail is changed again.
-- **Reverted: table requests** (Critical 3, pull request #13, `sql.mode: request`; off by default, so no configured run
-  changed). It missed its success criteria on the 100-question SQL set: lookups 14 of 36, missing-age questions asked
-  1 of 14, median 93 s a question, though no wrong figure reached an answer (0 critical). Code refused 84 of the model's
-  replies:
-  - 51 were broken JSON: the request nests five levels and the model closed the lookup one brace short; the
-    correction message did not say where, so the second reply repeated it. Re-balancing the brackets alone makes 48 of
-    them valid, and in the 35 premium requests among them the plan, age, tier and amount were all right.
-  - 20 named a field by its column (`tier_cities`, `deductible_inr`), which the prompt listed beside the fields; 4 gave
-    a place as its tier ("Tier 2"), which code refused; 4 used `after_discount` for a plain discount question.
-  - In 11 of the 14 missing-age questions the model replied `text_only` itself, and the check before asking said "no"
-    on 2 of the 3 it saw.
-  The form and its checks failed, not the model's reading of the questions; the corrections come as a new pull request.
-- **Reverted again: corrected table requests** (pull request #15, `sql.mode: request`, off by default, so no
-  configured run changed). Better than #13 on the same 100-question SQL set, but it missed every success criterion:
-  - 2 critical: two NCR places got Tier 2 premiums. The model gave the place without its meaning, and code
-    took a place with no meaning as "every other place". That default was code's mistake, not the model's.
-  - 11 of the 33 executed lookups failed. 6 of the 14 missing-age questions replied `text_only` instead of asking.
-  - Median 51.7 s a question against 44 s. A question with one reply took 43.5 s; 23 of 88 needed a second.
-    Correction (23 Nov): the 44 s came from the development run's 17 SQL-step questions. On this 100-question set,
-    `sql_v2` itself took a median of 58 s (dev half) and 56 s (held-out half) a question, so 51.7 s was not slower than
-    the step it would replace. The other three criteria were missed regardless.
-  - On the development set, G09 (a plan comparison) was asked for an age: the check before asking said yes.
-
-  What worked: no broken JSON (0 of 111 replies) and no column names. Lookups passed 23 of 36 (14 before), missing-age
-  questions asked 8 of 14 (1 before), and the median fell from 93 s.
-
-  What failed: none of the 89 lookup replies used the `"<field>_value"` key. The model wrote one key per field, and 37
-  times put the table's value there ("Tier 2", "<= 20 lakh", ">=90*", "1 crore" for a range) where the question's
-  words were asked, so code refused it.
-
-- **The SQL step checks each query against the question** ([`sql_checks.py`](src/policy_rag/sql_checks.py),
-  `sql.check_question`, on; P2 of the roadmap). The model still writes the SQL (`sql_v2`). After the query runs, code
-  compares the query's columns, plan, age and tier with what the question states, using only the schema card.
-  - A disagreement goes back to the model with the reason.
-  - A value the tables do not print is "not in the tables", decided by code.
-  - A place the policy does not list by name keeps its rows, and a note written by code says which tier was used.
-  - The validator now records every column a query reads and every literal it compares a column with.
-
-  Replayed on every saved `sql_v2` query (the SQL set's two runs and the development run, 53 answered queries):
-  - all 45 correct ones are kept, including the 33 executed lookups;
-  - S042 (50 lakh read from the "up to 20 lakh" column) is sent back;
-  - S075 (40 lakh, which no column prints) becomes "not in the tables";
-  - T01 (one Sum Insured column chosen for a question that states none) is sent back;
-  - PR02 (Pune read as Tier 1) is not prevented: its answer now says that Tier 1 assumes the place lies in one of
-    the listed Tier 1 places.
-
-  15 new tests (14 with an invented card, 1 on Postgres).
+- **Migration 003** ([`db/migrations/003_numeric_tables_sql.sql`](db/migrations/003_numeric_tables_sql.sql)).
+  - *What it keeps and drops:* it drops v3.4's typed tables and keeps premiums, check-up limits and deductible
+    discounts in their printed layout (schema `policy_sql`, views of the active version).
+  - *Logins:* a login group, `rag_sql`, that can read only those tables.
+  - *Other tables:* every other printed table became text chunks (187 in all).
+  - *The data:* the project's Neon database moved to v3.5's data on 16 November 2026. v3.4's data stays on a
+    snapshot branch.
+- **The SQL step** ([#4](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/4), [#6](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/6), [#7](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/7), [#8](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/8), [#9](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/9);
+  [`sql_step.py`](src/policy_rag/sql_step.py), [`v35.yaml`](configs/experiments/v35.yaml)).
+  - *The gate:* words, plus closeness to the tables' reference text (threshold 0.678, set by a rule fixed before the
+    run).
+  - *The reply:* the model reads a schema card and replies with one query, a question for the user, "not in the
+    tables" or "text only".
+  - *The checks:* sqlglot checks the query (one SELECT, policy tables only, listed functions, at most 50 rows), and
+    the `rag_sql` login runs it with a 5-second timeout. Up to two corrected replies are allowed.
+  - *Arithmetic in code:* differences, totals and discounts are computed by code, and a difference is stated by its
+    size.
+  - *In the pipeline:* the rows are the first passage and open the gate, and a question back for a missing detail is
+    the reply.
+- **The SQL step's own evaluation** ([#5](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/5); `policy-rag evaluate-sql`). It grades each query reply against
+  expected printed values on a private 100-question set.
+- **Measurement corrections** ([#10](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/10)).
+  - *The checks:* a denied statement is not a stated one, naming a section to exclude it is not using it, and an
+    amount in lakh matches its digits. The development-set scores moved by one to three answers
+    ([details](docs/evaluation.md#check-corrections-november-2026)).
+  - *Thinking text:* it is saved for every answer.
+  - *Comparisons:* a comparison reuses the baseline's answer cache.
+- **The question check by patterns** ([#17](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/17); [`sql_checks.py`](src/policy_rag/sql_checks.py)). Code compared
+  each query's plan, age, tier and columns with the question. v3.6 replaced it with the reading check.
+- **Tried and reverted**, each because it missed success criteria fixed in advance:
+  - *The SQL step's question not ending the answer:* #11, reverted by #12.
+  - *Table requests checked and built by code,* in two versions: #13 and #15, reverted by #14 and #16. Lookups passed
+    14 and then 23 of 36 on the 100-question SQL set.
 
 ## 3.4.1 (15 November 2026)
 
@@ -491,7 +275,7 @@ be switched on for experiments (`--set memory.enabled=true`, `rag.set_memory(Tru
   6 topic switches), each scored with an existing test-set question's answer key; checked when loaded. The sets of
   the first and second runs are kept as practice sets (`optima_secure_followups_practice.json`, `..._practice2.json`).
 - Dialogue evaluation comparing `no_memory`, `memory` and `gold` with a fixed decision rule
-  ([docs/evaluation.md](docs/evaluation.md#conversation-memory)).
+  ([results/memory/](results/memory/)).
 - `--resume-from` (for `evaluate` and `evaluate-dialogues`) also accepts a `run.json`, whose records hold every
   generated answer.
 - 41 tests (72 in total).
@@ -547,3 +331,12 @@ be switched on for experiments (`--set memory.enabled=true`, `rag.set_memory(Tru
   (`chunk-pdf`, `info`, `ask`, `evaluate`, `compare`, `agreement`), a Colab quick start, tests and documentation.
 - Retrieval, prompts, cache keys and checks equal to the notebook; the v3.1 answers re-scored with the corrected
   checks: 97/113 fully correct (79/88 on the test split).
+
+## Before 3.2.0 (notebooks, not in this repository's history)
+
+- **v3.1 and v3.2 notebooks** (October 2026): chunks from the PDF, the bge-reranker-v2-m3 reranker, Qwen3-8B with
+  budgeted thinking, a separate premium index, the 113-question development set with dev and test splits, and HHEM.
+  The v3.2 notebook is in the git history
+  ([`insurance_policy_rag_v3_2.ipynb`](https://github.com/RamkrushnaSaner/insurance-policy-rag/blob/e8d1a6136e110ec1b848055882fe16837594b73e/notebooks/archive/insurance_policy_rag_v3_2.ipynb)).
+- **v2.x:** a text-file pipeline with Mistral-7B-Instruct-v0.3. On the 24 shared development questions, v3.1 fixed 6
+  and broke none (11 → 17, p = 0.031; [`results/v2_6_vs_v3_1/`](results/v2_6_vs_v3_1/)).
