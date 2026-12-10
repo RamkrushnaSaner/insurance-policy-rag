@@ -532,7 +532,7 @@ class RAGSystem:
 
     def set_memory(self, enabled: bool = True) -> "RAGSystem":
         """Turn conversation memory (follow-up rewriting) on or off for this system. It is off by default: three
-        evaluations did not show a significant gain (docs/evaluation.md#conversation-memory)."""
+        evaluations did not show a significant gain (results/memory/)."""
         self.cfg.memory.enabled = bool(enabled)
         self.rewriter = QuestionRewriter(self.answerer, self.cfg.memory) if enabled else None
         self.pipeline.rewriter = self.rewriter

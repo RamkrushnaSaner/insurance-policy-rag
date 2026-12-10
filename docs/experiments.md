@@ -105,7 +105,7 @@ this large between two systems if they were really equally good, counting only t
   file's byte-for-byte reproduction from the PDF is not confirmed (it needs the `tiktoken` vocabulary download, which
   was blocked in the build environment).
 - **Evidence.** [`results/reproduction/t4_sessions.csv`](../results/reproduction/t4_sessions.csv), and the
-  Verification section of [evaluation.md](evaluation.md#verification) for (a).
+  package-against-notebook table in [results/reproduction/](../results/reproduction/README.md#the-package-against-the-v31-notebook) for (a).
 
 ## 5. Thinking off
 
@@ -145,7 +145,7 @@ this large between two systems if they were really equally good, counting only t
   experiments.
 - **Limitations.** One rewrite model; small sets written by the AI assistant that built the system; three attempts.
 - **Evidence.** [`results/memory/`](../results/memory/), full write-up in
-  [evaluation.md](evaluation.md#conversation-memory).
+  [results/memory/](../results/memory/).
 - **Reproduce.** `policy-rag evaluate-dialogues --name memory --resume-from <baseline run.json>`.
 
 ## 7. Qwen3 embeddings from Neon
@@ -359,6 +359,22 @@ used. The failures left in both systems are in context selection and in the answ
 - **Evidence.** [`results/live_test_medium50/`](../results/live_test_medium50/) (a row per question, the sha256 of
   every input).
 - **Reproduce.** `scripts/export_live_test.py` with the notebook's results folder (command in the results folder).
+
+## Ideas not yet built
+
+These ideas came out of the evaluations and were deliberately not built yet. Each needs its own unseen questions and
+rules fixed before it is run.
+
+- **Calculations by code from the question's details** (v3.7, in progress): the model fills in a question's
+  details (plan, ages, place, Sum Insured, discounts), and an engine applies the policy's rules from a checked rule
+  file. In the pipeline it is not better than v3.6 yet (experiment 13).
+- **The answer instruction:** apply a general rule that covers the asked case, give every reading of an ambiguous
+  question, and correct a false premise outright.
+- **Context selection:** the reading budget, the reranker floor (−5, set for an earlier reranker) and the
+  tie-break when a question names more than two section titles (document order, not relevance).
+- **The checks:** check what an answer asserts, not only which words it contains.
+- **Speed:** a faster GPU or serving library, and fewer SQL-step calls for text questions (3 of 30 medium text
+  questions went to the SQL model). None of these has been measured.
 
 ## Not run, or not verifiable
 

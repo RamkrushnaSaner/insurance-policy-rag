@@ -25,6 +25,9 @@ the comparison is the published baseline answers, scored the same way ([`../base
 The answers lost without thinking: P02, C02, K01, K08, D06, D07, PR03 ([`paired.csv`](paired.csv)). Dev (25
 questions): 18 fully correct in both runs.
 
+Without thinking the model gave wrong yes/no answers, left conditions out of definitions and procedures (P02, D06,
+D07), said "not shown" for facts in its context (C02, D07) and refused a premium question it had the row for (PR03).
+
 **Decision: keep thinking on.** Fully correct is significantly worse without thinking.
 
 **Limitations.** One run of each setting on one GPU type; sampling is seeded, so a rerun on the same software gives

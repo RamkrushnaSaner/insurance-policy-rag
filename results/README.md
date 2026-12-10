@@ -12,10 +12,17 @@ everything here can be rebuilt from them:
 [`tests/test_published_results.py`](../tests/test_published_results.py) recomputes the headline numbers from these
 files on every push.
 
+**The current system, v3.6**
+
 | Experiment | Run date (Colab T4) | Result | Evidence |
 |---|---|---|---|
 | **Live-system test: v3.6 (`main` at `9721f35`, [`v36.yaml`](../configs/experiments/v36.yaml)) on 50 new medium questions** | 8 Dec 2026 | **48/50 = 96.0% fully correct** (95% CI 87–99%); median 74.6 s per question end to end | [`live_test_medium50/`](live_test_medium50/) |
 | v3.5, the v3.6 fixes and the v3.7 calculator on the SQL set's core 80 (development questions) | 24 Nov – 7 Dec 2026 | v3.5 39/80 → **v3.6 51/80** (6 critical); calculator 49 and 50/80 | [`core80_stages/`](core80_stages/) |
+
+**Earlier versions (history: v2.6 to v3.4)**
+
+| Experiment | Run date (Colab T4) | Result | Evidence |
+|---|---|---|---|
 | **v3.4 on every question set** (final evaluation, no change to the system) | runs 9–14 Nov 2026; exported 15 Nov 2026 | **255/329 = 77.5% fully correct on new questions**; 101/113 on the development set | [`final_evaluation/`](final_evaluation/) |
 | Baseline: [`configs/default.yaml`](../configs/default.yaml) on the 113-question development set | answers 22 Oct 2026; re-measured 29 Oct 2026 | 79/88 fully correct on its test split, 97/113 overall | [`baseline/`](baseline/) |
 | Reproduction: package v3.3 re-running the baseline with the published answers | 27 Oct (twice), 29 Oct 2026 | identical answers, contexts and verdicts in all three sessions; 0 answers regenerated | [`reproduction/`](reproduction/) |

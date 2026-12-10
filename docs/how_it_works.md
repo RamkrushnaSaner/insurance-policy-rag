@@ -292,7 +292,7 @@ core 80 it was not better than v3.6 ([experiments.md](experiments.md#13-sql-tabl
 ## 7b. Follow-up questions (conversation memory)
 
 [`memory.py`](../src/policy_rag/memory.py) · **Off by default.** Three evaluations did not show a significant gain
-([docs/evaluation.md](evaluation.md#conversation-memory)); switch it on for experiments with
+([results/memory/](../results/memory/)); switch it on for experiments with
 `--set memory.enabled=true` or `rag.set_memory(True)`. With memory off, the `condense` node passes every question
 through unchanged.
 
@@ -325,7 +325,7 @@ A follow-up such as *"does it apply after an accident?"* means nothing to a sear
    "the policy", "the plan", ...), or repeats 8 or more words in a row from an earlier answer that the user never
    typed (`memory.copy_words`). The question is then searched as typed. Answers may supply only a name ("it" -> "the
    Plus Benefit"). These rules come from the two evaluations so far
-   ([docs/evaluation.md](evaluation.md#conversation-memory)).
+   ([results/memory/](../results/memory/)).
 4. Only the complete question is searched, reranked and answered. The answer prompt has exactly the same form as for
    a single question and never contains the conversation, so answers still come from the policy text alone. The
    rewritten question is shown (`searched as:`) so a wrong rewrite is visible.
@@ -344,6 +344,18 @@ and costs one extra model call per follow-up that points back.
 `(document, section id)`, so two policies can both have a "Section 3.1". A question can be limited to some
 documents. With more than one document loaded, labels start with the policy name and the prompt gets one extra rule.
 See [adding_a_policy.md](adding_a_policy.md).
+
+## What is set by hand
+
+Nothing returns a stored answer: every answer is generated from retrieved text or rows read from the database. The
+only fixed outputs are the refusal sentence and the notes written by code. Several rules were written by hand for
+this document and are applied without being learned:
+
+| Where | What |
+|---|---|
+| Runtime | The SQL step's gate words for the three numeric tables and its closeness threshold (0.678, set by a fixed rule on dev questions), the SQL checks' allowed functions and row limit, the reading check's number units (lakh, crore, months as years), title-pinning stopwords, the "provided below" pointer rule, thresholds and budgets, and the prompts' scope rules. v3.4 only: the table route's question patterns. The baseline only: the premium-routing patterns |
+| Chunker (offline) | Page-layout constants (header/footer bands, column gutter), heading, clause and exclusion patterns, table detection by plan names, MAX/HARD token sizes |
+| Evaluation | The test sets, the plan-table checker (plan names, Section 2.1 values) and the evidence-removed question list |
 
 ## Where to go next
 

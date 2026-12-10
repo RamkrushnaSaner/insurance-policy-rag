@@ -33,7 +33,7 @@ It does **not** claim that the system matches proprietary models: none has been 
 | [bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3) | reranking the passages | Apache 2.0 |
 | [HHEM-2.1-Open](https://huggingface.co/vectara/hallucination_evaluation_model) | groundedness, in the evaluation only | Apache 2.0 |
 | [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | the baseline's search vectors | MIT |
-| [Mistral-7B-Instruct-v0.2](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2) | the earlier v2.x answer model | Apache 2.0 |
+| [Mistral-7B-Instruct-v0.3](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3) | the earlier v2.x answer model | Apache 2.0 |
 | [PostgreSQL](https://www.postgresql.org/about/license) + [pgvector](https://github.com/pgvector/pgvector), hosted on Neon's free tier | the vectors and the numeric tables | PostgreSQL License |
 | LangGraph, FAISS, sqlglot, rapidfuzz, text2num, bitsandbytes, tiktoken, pdfplumber, PyYAML | the pipeline, search, SQL checks, reading checks, 4-bit loading, chunking | MIT |
 | Transformers, Sentence Transformers, Accelerate, rank_bm25 | running the models, BM25 | Apache 2.0 |
@@ -47,8 +47,7 @@ revisions and the package versions, and the results folders' `source.json` copy 
 
 ## What it took
 
-**Versions.** Each version was measured before the next one was built. [The history](../README.md#history) and
-[CHANGELOG.md](../CHANGELOG.md) describe each one.
+**Versions.** Each version was measured before the next one was built. [CHANGELOG.md](../CHANGELOG.md) describes each one.
 
 | Version | Date | What changed | What was measured |
 |---|---|---|---|

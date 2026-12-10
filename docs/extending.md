@@ -99,7 +99,7 @@ The tests use the same mechanism with tiny stand-in components ([`tests/fakes.py
 - **A check**: add it to `score_answer` in [`evaluation/checks.py`](../src/policy_rag/evaluation/checks.py) with a
   stage and a kind, and decide whether the kind is critical (`CRITICAL`) or incomplete (`INCOMPLETE`). Changing the
   checks changes the scores, so re-score the baseline (`--mode rescore`) before comparing.
-- **Conversation memory** (off by default; see [evaluation](evaluation.md#conversation-memory)): the `memory`
+- **Conversation memory** (off by default; see [results/memory/](../results/memory/)): the `memory`
   section of the config (`enabled`, `max_turns`, `answer_chars`, `max_question_chars`, `copy_words`, `skip_complete`,
   `max_new_tokens`, `template`). A new rewrite instruction is a template in `CONDENSE_TEMPLATES` in
   [`prompts.py`](../src/policy_rag/prompts.py); a new safety check for rewrites goes in `check_rewrite` in
