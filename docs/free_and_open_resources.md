@@ -8,6 +8,9 @@ This project answers questions about a health insurance policy using only free a
 It calls no paid API and needs no API key. This page records what that took (the time, the versions, the
 experiments, and the ideas that did not work) and what it achieved, with evidence for every number.
 
+How these components handle the policy's cross-references, tables, footnotes and wording is in
+[Reading a complex policy](complex_documents.md).
+
 It does **not** claim that the system matches proprietary models: none has been run on the same questions. See
 [What this page does not claim](#what-this-page-does-not-claim).
 

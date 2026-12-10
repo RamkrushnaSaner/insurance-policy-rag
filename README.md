@@ -169,6 +169,7 @@ evaluations of the SQL step and of conversation memory, and how to reproduce a r
 | [Evaluation](docs/evaluation.md) | How answers are checked, the metrics, the statistics and decision rule, running and reproducing an evaluation |
 | [Experiments](docs/experiments.md) | Every experiment (objective, method, result, decision), what has not been run, and ideas not yet built |
 | [v3.4 evaluation](docs/final_evaluation.md) | The last release, on 329 new questions (the earlier system) |
+| [Reading a complex policy](docs/complex_documents.md) | How the system handles cross-references, tables, footnotes and everyday wording, with the evidence and what still fails |
 | [Built with free and open resources](docs/free_and_open_resources.md) | The open stack and its licences, and what the project took |
 | [Adding a policy](docs/adding_a_policy.md) | A chunk file, a config, a test set and a rule file for another policy; several policies at once |
 | [Extending](docs/extending.md) | Swapping a model, adding a component, running the tests |
@@ -208,12 +209,25 @@ docs/                the documentation above
 - **No conversation memory.** It was evaluated three times and never helped significantly, so each question is
   answered as typed. The exception is a question back from the SQL step, which the next message completes.
 
-## Built with free and open resources
+## Built with free and open resources, for a complex document
 
 Every model is open-weight, and every library and the database are open source. Everything runs on Colab's free T4
 and Neon's free tier, with no spend on compute, the database or APIs.
-[docs/free_and_open_resources.md](docs/free_and_open_resources.md) records the stack, the effort and what it achieved.
-No proprietary model has been compared on the same questions.
+
+A policy rarely answers a question in one place: an answer often needs a cover, an exclusion, a waiting period and a
+table from different sections. How the system handles that:
+
+| Difficulty | What the system does | Result |
+|---|---|---|
+| Clauses that point to other sections (49 of the 187 chunks name another section or an annexure) | Sections named in the question, neighbouring passages and the text linked to a table are read together | every evidence passage reached the model for 30 of 30 new text questions (v3.6) |
+| Everyday words against the policy's terms | Search by meaning (Qwen3 vectors in pgvector) and by exact words (BM25), then a reranker | 21 of 21 new everyday-wording questions correct (v3.6) |
+| 2,912 printed premium figures, and two smaller numeric tables | SQL tables: the model writes the query and states its reading of the question; code checks both and does the arithmetic | table questions: 58% correct in v3.4 → 20 of 20 in v3.6 (two sets of new questions) |
+| Footnotes for some rows only; lakh and crore; cities and tiers | Footnotes kept only with their rows; the model's reading checked by code | 39 → 51 of 80 development questions, critical errors 18 → 6 (v3.5 → v3.6) |
+| Questions the policy does not answer | A relevance gate and a refusal rule | 29 of 29 declined (v3.4, new questions) |
+
+[Reading a complex policy](docs/complex_documents.md) covers each difficulty, its evidence and what still fails.
+[Built with free and open resources](docs/free_and_open_resources.md) covers the stack, its licences and the effort
+behind it. No proprietary model has answered the same questions, so no comparison with one is claimed.
 
 ## License
 
