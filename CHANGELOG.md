@@ -2,6 +2,18 @@
 
 ## Unreleased: v3.7, the policy calculator
 
+- **Built with free and open resources** ([`docs/free_and_open_resources.md`](docs/free_and_open_resources.md)).
+  A record of what the project took and what it achieved:
+  - *The stack:* every model, library and service, with its licence. There was no spend on compute, the database or
+    APIs.
+  - *The effort:* the versions and dates, the 14 experiments, 963 questions in 14 sets, the pull requests (including
+    three reverted approaches) and GPU time per run.
+  - *The limits:* how each limit of a free T4 was handled, with its measurement, and the seven ideas set aside.
+  - *Where it stands:* the current results.
+
+  It states plainly that no proprietary model has been compared on the same questions. Linked from the README.
+  Documentation only.
+
 - **Repository brought up to date with the current system, v3.6.** The README now covers four things:
   - *What is current:* v3.6 on `main`, v3.7 in progress, v3.4 the last release.
   - *Results and limitations:* v3.6's results and where it fails, with the v3.4 results kept as the earlier system.
