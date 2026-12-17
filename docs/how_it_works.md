@@ -360,6 +360,7 @@ this document and are applied without being learned:
 ## Where to go next
 
 - [complex_documents.md](complex_documents.md): each difficulty of the policy, what handles it, and the evidence.
+- [lessons_learned.md](lessons_learned.md): what building the system taught us, in plain language.
 - [evaluation.md](evaluation.md): how the system is measured, and every failure of the baseline.
 - [extending.md](extending.md): swap a model or a component, add a check, run an experiment.
 - [adding_a_policy.md](adding_a_policy.md): the chunk-file format, and what another policy needs.

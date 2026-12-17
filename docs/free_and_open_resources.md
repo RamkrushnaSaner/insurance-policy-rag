@@ -106,18 +106,9 @@ Each limit of the free setup was met with a design choice, and each choice was m
 
 ## What did not work
 
-Not every idea helped. Each one below was built, measured on questions it had not been tuned on (where possible),
-and then set aside:
-
-| Idea | Result | Decision |
-|---|---|---|
-| Thinking off, for speed | 7 answers lost, 0 gained (p = 0.016) | not adopted |
-| Conversation memory (three versions) | final run 21 vs 19 of 32 follow-ups (p = 0.73) | off by default |
-| A search card for every table row (R1), two rounds | table questions 24 vs 20 on fresh v4, judged by a person (p = 0.29) | not adopted |
-| The SQL step's question for a missing detail no longer ending the answer (it added evidence instead) | missed its success criteria on the development set | reverted (#12) |
-| Table requests checked and built by code from the model's request (two versions) | missed their criteria; the first got 14 of 36 lookups on the 100-question SQL set | reverted (#14, #16) |
-| Ages also as numbers (fix 2) | 46 of 80 on the core 80, against 51 for v3.6 without it | not adopted |
-| The policy calculator in the pipeline (two runs) | 49 and 50 of 80, against v3.6's 51 | not merged yet |
+Eight ideas were built, measured and set aside: thinking off, conversation memory, search cards for every table row
+(R1), three reverted approaches to the SQL step, fix 2 and, so far, the policy calculator. Each result, and what it
+taught, is in [Lessons learned](lessons_learned.md#ideas-we-tried-and-set-aside).
 
 ## Where it stands
 

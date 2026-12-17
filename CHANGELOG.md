@@ -30,7 +30,7 @@ checked rule file.
 - **Grader: bold markers no longer hide a refusal** ([#22](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/22)). The refusal, hedge and yes/no checks read answers
   without `**` and `__`. One verdict changed across the five v3.6 stages: a refusal that had passed. It is used with
   the private answer keys v1.2.
-- **Evaluation and documentation** ([#27](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/27), [#28](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/28), [#29](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/29), [#30](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/30), [#31](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/31)).
+- **Evaluation and documentation** ([#27](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/27), [#28](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/28), [#29](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/29), [#30](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/30), [#31](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/31), [#32](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/32)).
   - *The live-system test notebook* and its first result: v3.6 on 50 new medium questions, 48/50 (95% CI 87–99%),
     with a median of 74.6 s per question ([`results/live_test_medium50/`](results/live_test_medium50/)).
   - *The core-80 results* of every SQL-table stage, re-graded the same way ([`results/core80_stages/`](results/core80_stages/)).
@@ -38,6 +38,8 @@ checked rule file.
   - *[Built with free and open resources](docs/free_and_open_resources.md).*
   - *[Reading a complex policy](docs/complex_documents.md):* how the system handles an interconnected policy, with
     the evidence for each part and what still fails.
+  - *[Lessons learned](docs/lessons_learned.md):* the ten most important lessons, in plain language, each with its
+    evidence; the list of ideas set aside moved there from the free-and-open page.
   - *A shorter README*, with its long sections moved into `docs/`, and an evaluation guide reduced to the method.
 
 ## Unreleased: v3.6, the current system
