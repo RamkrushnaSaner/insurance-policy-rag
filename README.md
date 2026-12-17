@@ -171,7 +171,7 @@ evaluations of the SQL step and of conversation memory, and how to reproduce a r
 | [v3.4 evaluation](docs/final_evaluation.md) | The last release, on 329 new questions (the earlier system) |
 | [Reading a complex policy](docs/complex_documents.md) | How the system handles cross-references, tables, footnotes and everyday wording, with the evidence and what still fails |
 | [Built with free and open resources](docs/free_and_open_resources.md) | The open stack and its licences, and what the project took |
-| [Lessons learned](docs/lessons_learned.md) | 31 lessons from building the system, in plain language for beginners, with the evidence for each |
+| [Lessons learned](docs/lessons_learned.md) | The ten most important lessons from building the system, in plain language for beginners, with the evidence for each |
 | [Adding a policy](docs/adding_a_policy.md) | A chunk file, a config, a test set and a rule file for another policy; several policies at once |
 | [Extending](docs/extending.md) | Swapping a model, adding a component, running the tests |
 | [Results](results/README.md) | The published evidence (scores only) behind every number, and how to rebuild it |
@@ -232,18 +232,19 @@ behind it. No proprietary model has answered the same questions, so no compariso
 
 ## Lessons learned
 
-[Lessons learned](docs/lessons_learned.md) collects 31 lessons from building this system, written in plain language
-for beginners. Each says what we expected, what happened (with the number), what we do now, and what to try in your
-own project. Five of them:
+[Lessons learned](docs/lessons_learned.md) gives the ten most important lessons from building this system, written
+in plain language for beginners. Each says what we expected, what happened (with the number), what we do now, and
+what to try in your own project. Five of them:
 
 - **Most wrong answers were not the model's fault.** In v3.4, 42 of 76 failures on new questions happened before the
   model saw the evidence.
 - **Tables are not text.** Table questions went from 58% correct with search and hand-written patterns (v3.4) to 20 of
   20 with SQL the model writes and code checks (v3.6), on new questions.
-- **Your development score flatters you.** v3.4 scored 89.4% on the questions it was tuned on, and 77.5% on new ones.
+- **Your score depends on the questions you ask.** v3.4 scored 89.4% on the questions it was tuned on, and 77.5% on
+  new ones.
 - **Check the checker.** The automatic grader marked correct answers wrong, and once passed a wrong answer that used
   the key's words in the sentence that denied them.
-- **Write the decision rule before you look.** A candidate that did better in two rounds was not adopted, because it
+- **Decide by a rule written before you look.** A candidate that did better in two rounds was not adopted, because it
   missed the rule fixed in advance.
 
 ## License
