@@ -283,19 +283,9 @@ right. The reranker floor of −5 was set for an earlier reranker and has not be
 
 ## How the work was done
 
-The numbers above come from a way of working more than from any single component:
-
-- **Trace each failure to where it started.** The v3.4 evaluation placed every one of its 76 failures at the first
-  stage that lost what the answer needed: search 26 (all table facts), context 15, gate 1 and the answer 34. That
-  pointed v3.5 at the tables.
-- **Fix causes, not questions.** Fix 1 is one rule for every marked footnote, and fix 3 one check for every value a
-  query uses. Neither lists words, places or questions.
-- **Decide by rules fixed before the run.** Where possible, judge on questions the change was not built on. What
-  missed was reverted or left unmerged: three reverted pull requests, fix 2 (ages as numbers) and the policy
-  calculator (twice) ([experiments.md](experiments.md)).
-- **Publish the evidence.** The results folders hold scores, never question or policy text, and the sha256 of their
-  private inputs. [`tests/test_published_results.py`](../tests/test_published_results.py) recomputes the headline
-  numbers from them.
+The numbers above come from a way of working more than from any single component: tracing each failure to the stage
+where it started, fixing causes rather than single questions, deciding by rules fixed before each run, and
+publishing evidence that a test recomputes. [Lessons learned](lessons_learned.md) tells that story, lesson by lesson.
 
 ## The free components, and what each one does here
 

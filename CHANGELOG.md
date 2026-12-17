@@ -38,6 +38,8 @@ checked rule file.
   - *[Built with free and open resources](docs/free_and_open_resources.md).*
   - *[Reading a complex policy](docs/complex_documents.md):* how the system handles an interconnected policy, with
     the evidence for each part and what still fails.
+  - *[Lessons learned](docs/lessons_learned.md):* 31 lessons in plain language, each with its evidence; the list of
+    ideas set aside moved there from the free-and-open page.
   - *A shorter README*, with its long sections moved into `docs/`, and an evaluation guide reduced to the method.
 
 ## Unreleased: v3.6, the current system
