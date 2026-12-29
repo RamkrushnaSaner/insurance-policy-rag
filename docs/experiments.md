@@ -350,8 +350,8 @@ used. The failures left in both systems are in context selection and in the answ
   - **Time:** median 74.6 s per question (text 48.0 s, tables 144.8 s). The answer stage takes 58.7% of all time and
     the SQL step 40.2%. Thinking reached its budget 5 times; peak GPU memory was 9.7 GB.
 - **Limitations.**
-  - *Precision and difficulty:* 50 questions give an interval of ±6–9 points, and the set measures medium questions
-    only.
+  - *Precision and difficulty:* 50 questions give a 95% interval of 87–99% around the 96%, and the set measures
+    medium questions only.
   - *The keys:* they were written by the AI assistant.
   - *Not yet confirmed:* the fingerprint comparison after the run, because a chart bug stopped the notebook's step 9;
     the bug is fixed.

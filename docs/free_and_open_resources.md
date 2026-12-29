@@ -23,7 +23,7 @@ It does **not** claim that the system matches proprietary models: none has been 
 | Versions | 3.2, 3.3, 3.3.1, 3.4.0, 3.4.1, then v3.5 and v3.6 (the current system); v3.7 in progress |
 | Experiments | 14, each written up with its objective, method, result and limitations ([experiments.md](experiments.md)) |
 | Questions written and keyed | 963 in 14 question sets (1,075 counting each turn of the follow-up dialogues) |
-| Pull requests | 28 before this page: 24 merged (3 of them reverted approaches that missed their criteria), 2 closed unmerged, 2 open and not adopted |
+| Pull requests | 28 before this page: 24 merged (3 of them reverted approaches that missed their criteria), 3 closed unmerged, 1 open and not adopted |
 | Tests | 516, run without a GPU |
 | Result now | v3.6: 48 of 50 new medium questions fully correct (95% CI 87–99%); 51 of 80 harder development questions (95% CI 53–73%) |
 
@@ -78,8 +78,9 @@ critical errors and the evidence passages. Each key was checked mechanically aga
 **Pull requests.** 28 before this page. 24 were merged, and three of those reverted earlier merged attempts that missed
 their criteria:
 - the SQL step's question for a missing detail no longer ending the answer (#11, reverted by #12);
-- two versions of table requests checked and built by code (#13 and #15, reverted by #14 and #16). Two were closed unmerged, and two are open and not adopted: fix 2 (#19) and
-the calculator in the pipeline (#26). `main` has 75 commits, 50 of them not merges.
+- two versions of table requests checked and built by code (#13 and #15, reverted by #14 and #16). Three were closed
+unmerged, among them fix 2 (#19), and one is open and not adopted: the calculator in the pipeline (#26). Before this
+page, `main` had 75 commits, 50 of them not merges.
 
 **GPU time.** Every run is on one free T4, one question at a time:
 - *A fresh run:* the first 80-question development run of v3.5 took 5.5 hours of T4 time in four batches. The live

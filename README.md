@@ -21,7 +21,7 @@ every published number.
 
 | Version | Configuration | State |
 |---|---|---|
-| **v3.6, current** | [`configs/experiments/v36.yaml`](configs/experiments/v36.yaml) | Used by every test since 4 December 2026. It needs the database at migration 003 ([`db/`](db/)). It is not released yet: the package version is 3.4.1 |
+| **v3.6, current** | [`configs/experiments/v36.yaml`](configs/experiments/v36.yaml) | In use since 4 December 2026; the live-system test of 8 December ran it. It needs the database at migration 003 ([`db/`](db/)). It is not released yet: the package version is 3.4.1 |
 | v3.7, in progress | pull request [#26](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/26) | The policy calculator. Not merged: it is not better than v3.6 on the development set yet |
 | v3.4.1, last release | [`configs/experiments/qwen3_text_tables.yaml`](configs/experiments/qwen3_text_tables.yaml) | Evaluated on 329 new questions ([report](docs/final_evaluation.md)) |
 | Baseline | [`configs/default.yaml`](configs/default.yaml) | Needs no database. The quick start uses it |
@@ -58,7 +58,7 @@ questions and difficulty, so their numbers are not comparable.
 **How far to trust the numbers**
 - *The keys:* the AI assistant that built the system wrote the questions and the answer keys.
 - *The checks:* they are rules, and agreed with a person's blind labels at kappa 0.52–0.75.
-- *Precision:* 50 questions give an interval of ±6–9 points.
+- *Precision:* 50 questions give a 95% interval of 87–99% around the 96%.
 
 [docs/experiments.md](docs/experiments.md) has every experiment and its decision.
 
