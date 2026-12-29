@@ -15,7 +15,7 @@ Usage (CPU only, a few seconds; needs the ``ingest`` extra: pdfplumber, tiktoken
 The page-layout constants and patterns below are tuned to this one PDF. Another policy needs its own chunker that
 writes the same fields (docs/adding_a_policy.md); the rest of the system does not change.
 """
-import re, json, collections
+import re, json
 import pdfplumber
 
 HEADER_MAX_TOP, FOOTER_MIN_TOP, MID = 100, 785, 297.6
@@ -208,10 +208,6 @@ def section_text_units(sec):
                 u[1] = f"Excl{c[0]} " + u[1].split(") ", 1)[1]
     return units
 
-def code_in_label(label):
-    return bool(EXCL.search(label or ""))
-
-
 # ---------------------------------------------------------------- tables -> self-describing text
 def _money(s):
     """'10,00,000' / '500,000' / '1,00,00,000' -> '₹10 lakh' / '₹5 lakh' / '₹1 crore' (other text unchanged)."""
@@ -231,12 +227,11 @@ def _plan_table(caption, rows):
     first = plan_cols[0]
     out = []
     for j in plan_cols:
-        vals, group = [], ""
+        vals = []
         for r in rows[1:]:
             label = " ".join(_clean(c) for c in r[:first] if _clean(c)).strip(" ^*")
             cells = [_clean(c) for c in r[first:] if _clean(c)]
-            if label and not cells:
-                group = label                                  # a sub-heading row such as "Base Coverages"
+            if label and not cells:                        # a sub-heading row such as "Base Coverages"
                 continue
             if j < len(r) and _clean(r[j]):
                 vals.append(f"{label}: {_money(r[j])}")

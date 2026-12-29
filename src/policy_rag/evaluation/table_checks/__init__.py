@@ -1,5 +1,5 @@
 """Policy-specific table checkers, chosen by the test set's ``table_checker`` field."""
-from typing import Callable, Dict, Optional
+from typing import Callable, Optional
 
 
 def get_table_checker(name: Optional[str]) -> Optional[Callable]:
