@@ -6,7 +6,7 @@ import hashlib
 import re
 from decimal import Decimal
 
-from policy_rag.tables import LIST_TABLES, group_inr
+from policy_rag.tables import group_inr
 
 DOC = "pytest-tables"
 TITLE = "my: Zenith Care"
@@ -367,7 +367,7 @@ class MemoryTableData:
         return [{"title": t, "stems": crude_stems(t)} for t in dict.fromkeys(c["section_title"] for c in self.ds["chunks"])]
 
     def _list(self, table):
-        typed, tables, blocks = self.ds["typed"], self.ds["tables"], {b["block_id"]: b for b in self.ds["blocks"]}
+        typed, blocks = self.ds["typed"], {b["block_id"]: b for b in self.ds["blocks"]}
         rows = []
         for r in typed[table]:
             item = r[self.ITEM[table]]

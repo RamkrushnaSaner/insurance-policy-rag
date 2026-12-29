@@ -2,7 +2,9 @@
 # versions in results/*/source.json. For reproducing the baseline; for normal use,
 # `pip install -e ".[models,ingest]"` (pyproject.toml) accepts newer versions.
 #
-# Recorded by the evaluation run itself (Google Colab, Tesla T4, Python 3.13, CUDA 13.0 build of PyTorch):
+# Recorded by the run that generated the baseline's answers (the v3.1 notebook, 22 Oct 2026; Google Colab, Tesla T4,
+# Python 3.13, CUDA 13.0 build of PyTorch). The re-measurement of 29 Oct 2026 that wrote results/baseline/ used
+# transformers 5.20.2 and langgraph 1.2.17 (its source.json):
 torch==2.11.0
 transformers==5.20.1
 sentence-transformers==5.7.0

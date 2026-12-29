@@ -1,8 +1,11 @@
 # How it works
 
 This guide follows one question through the system, stage by stage. For each stage it says what the code does, where
-it is, and why it is built that way. Where a design choice came from a measurement, the measurement is given. The
-examples assume a built system:
+it is, and why it is built that way. Where a design choice came from a measurement, the measurement is given. It
+describes the baseline ([`configs/default.yaml`](../configs/default.yaml)), which needs no database, and says where
+later versions differ. The current system, v3.6 ([`v36.yaml`](../configs/experiments/v36.yaml)), changes four things:
+the chunk file (sections 0 and 3c), the embedder and the store for its vectors (both in section 1), and the SQL
+step (section 3c). The examples assume a built baseline:
 
 ```python
 from policy_rag import RAGSystem
@@ -34,7 +37,9 @@ once and writes the chunk file.
   quoted.
 
 Every chunk carries a `label` (`Section 4.4 - Plus Benefit`), which the model sees above the passage and which is
-also searched. The chunk file behind the results has 208 chunks: 132 of policy text and 76 of premium tables.
+also searched. The baseline's chunk file has 208 chunks: 132 of policy text and 76 of premium tables. v3.5 and v3.6
+use a 187-chunk file from a private ingestion bundle ([data/README.md](../data/README.md)): 109 chunks of text and
+78 written from the non-numeric tables; the premium tables are not chunks there, but SQL tables (section 3c).
 
 *Why from the PDF and not a text export:* the earlier text export had no premium tables and lost a list in Annexure B,
 so questions about them could not be answered at all.
@@ -51,7 +56,9 @@ len(cands), routes
 - **Dense search** embeds the question with [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)
   (with BGE's query instruction in front) and finds the 32 most similar chunks by cosine similarity. It is exact
   search with FAISS `IndexFlatIP`: a few hundred chunks need no approximate index. Dense search can match wordings that share
-  no words, such as an everyday "kidney stones" and the policy's "calculus diseases".
+  no words, such as an everyday "kidney stones" and the policy's "calculus diseases". Since v3.4 (and in v3.6) the
+  embedder is [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) in fp16, and the chunk vectors
+  are stored in Postgres with pgvector (`retrieval.dense_backend: pgvector`), still searched exactly.
 - **BM25** finds the 32 chunks that share the most informative words with the question. It catches exact terms
   that embeddings blur, such as section numbers, "Excl06" or plan names. Its tokenizer keeps `4.7.1` and `excl06`
   intact.

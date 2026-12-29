@@ -49,4 +49,4 @@ jobs:
           done
       - run: >-
           pytest -q tests/test_database_integration.py tests/test_tables_integration.py
-          tests/test_sql_step_integration.py -rs
+          tests/test_sql_step_integration.py tests/test_calculator_rules_integration.py -rs

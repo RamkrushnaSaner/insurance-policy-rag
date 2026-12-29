@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import List, Optional
 
 import numpy as np
-import pandas as pd
 
 from .. import __version__, registry
 from ..config import Config, DocumentConfig, resolve_input

@@ -3,7 +3,7 @@
 This folder is the evidence for every number in the [README](../README.md) and [docs/](../docs/). These files hold
 **scores only**: no answers, no retrieved passages and no policy text. Those are in the private run files, which
 quote the policy. Each folder has a `source.json` with the sha256 of the private files it was built from, and
-everything here can be rebuilt from them:
+everything here can be rebuilt from them, with the checks named under *Which checks scored what*:
 - [`final_evaluation/`](final_evaluation/) with [`scripts/export_final_evaluation.py`](../scripts/export_final_evaluation.py);
 - [`live_test_medium50/`](live_test_medium50/) with [`scripts/export_live_test.py`](../scripts/export_live_test.py);
 - [`core80_stages/`](core80_stages/) with [`scripts/export_core80.py`](../scripts/export_core80.py);
@@ -35,7 +35,10 @@ files on every push.
 
 **Which checks scored what.**
 - **Up to `neon_tables/`:** the checks of their time. They were unchanged from v3.2 to v3.4.0, and older runs were
-  re-scored with them.
+  re-scored with them. Rebuilt with the code of v3.4.0 (commit `8e9acc5`), the score files of the baseline,
+  thinking-off, v2.6, memory and reproduction folders come out the same, byte for byte. From the grader repairs of
+  12 November 2026 on (commit `ee4437c`), the checks read one more baseline answer (F11) as a refusal: 96/113, 78/88
+  on test.
 - **`core80_stages/` and `live_test_medium50/`:** the checks on `main` in December 2026 (refusals read without bold
   markers), with the private answer keys of each set (core 80: v1.2).
 - **`final_evaluation/`:** the checks repaired on 12 November 2026 (commit `93b5f9d`). On the development set, the

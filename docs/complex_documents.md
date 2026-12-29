@@ -99,7 +99,7 @@ No single passage holds the whole answer. The rest of this page is about questio
     with the table's heading line (section, title, page and the sentence that introduces the table).
   - *Lists:* one chunk per list, with its introducing sentence and every item in printed order. The list chunk
     carries the sentence above the list, so an exception written there travels with the list.
-  - *The result:* 21 tables and lists became 78 of the 187 chunks.
+  - *The result:* 20 tables and lists (21 printed parts) became 78 of the 187 chunks.
   - *The checks:* the build stops unless every number printed in a table is in its chunks, and no chunk holds a
     number that the table, its notes or its introduction does not print.
 - **Evidence.** The same idea, a searchable card for every table row, was tested earlier as R1: it removed all 13

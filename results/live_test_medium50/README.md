@@ -96,8 +96,9 @@ So 49 of 50 answers are right in substance, and one of those cites a wrong secti
 
 ## How far to trust these numbers
 
-- **Precision:** 50 questions give a 95% interval of 87–99%. A difference of less than about 20 points between two
-  systems on this set cannot be shown.
+- **Precision:** 50 questions give a 95% interval of 87–99%. A paired comparison of two systems on this set detects
+  a difference of about 20 points with 80% power, if a quarter of the answers change between them
+  ([`stats.mde`](../../src/policy_rag/evaluation/stats.py)); smaller differences would usually be missed.
 - **Difficulty:** this is a medium set, with no trick, unanswerable or multi-step questions. Harder questions are
   measured on the SQL set's core 80 ([`../core80_stages/`](../core80_stages/)): 51/80 for v3.6, on questions its
   fixes were found on.

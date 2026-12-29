@@ -1,4 +1,5 @@
-# The baseline system: the configuration behind the published results (README, "Results").
+# The baseline system: the configuration behind results/baseline/; it needs no database, and the quick start uses it.
+# The current system is configs/experiments/v36.yaml (README, "Status").
 # Paths are relative to the repository root. Every setting is explained in src/policy_rag/config.py.
 # Experiments: copy a file from configs/experiments/ ("extends: ../default.yaml" + only what changes),
 # or override on the command line: --set generator.think_budget=1536

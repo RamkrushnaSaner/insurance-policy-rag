@@ -22,8 +22,8 @@ checked rule file.
   6. compare;
   7. check the question's premise.
 
-  Tested on an invented policy (6 of 6 planted mistakes caught) and, privately, against 30 figures read from the
-  policy, including both premium illustrations to the rupee.
+  Tested on an invented policy (50 tests) and, privately, against 30 figures read from the policy, including both
+  premium illustrations to the rupee.
 - **The calculator in the pipeline** ([#26](https://github.com/RamkrushnaSaner/insurance-policy-rag/pull/26), open, [`v37.yaml`](https://github.com/RamkrushnaSaner/insurance-policy-rag/blob/v3.7-calculator-step/configs/experiments/v37.yaml)
   on its branch): 49/80 and then 50/80 on the core 80, against v3.6's 51 (14 fixed, 15 broken), with fewer critical
   errors (4 against 6). It is not merged ([experiment 13](docs/experiments.md#13-sql-tables-the-v36-fixes-and-the-calculator-on-the-core-80)).
@@ -41,6 +41,9 @@ checked rule file.
   - *[Lessons learned](docs/lessons_learned.md):* the ten most important lessons, in plain language, each with its
     evidence; the list of ideas set aside moved there from the free-and-open page.
   - *A shorter README*, with its long sections moved into `docs/`, and an evaluation guide reduced to the method.
+  - *An audit of the published numbers* against the private run files on hand: statements the data did not support
+    were corrected, CI now runs every database test, and `stats.mde` uses its `alpha` and `power` arguments (the
+    defaults give the same results).
 
 ## Unreleased: v3.6, the current system
 

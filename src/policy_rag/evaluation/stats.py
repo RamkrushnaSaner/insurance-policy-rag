@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from statistics import NormalDist
 
 import numpy as np
 
@@ -16,9 +17,9 @@ def wilson(k: int, n: int, z: float = 1.96):
 
 
 def mde(n: int, p_disc: float = 0.25, alpha: float = 0.05, power: float = 0.8):
-    """Smallest difference in "fully correct" a paired McNemar test detects on n questions (80% power, 5% two-sided),
-    assuming a quarter of the questions change outcome between two systems."""
-    za, zb = 1.959964, 0.841621
+    """Smallest difference in "fully correct" a paired McNemar test detects on n questions (by default with 80% power
+    at 5% two-sided), assuming a share ``p_disc`` of the questions (a quarter) changes outcome between two systems."""
+    za, zb = NormalDist().inv_cdf(1 - alpha / 2), NormalDist().inv_cdf(power)
     for d in np.arange(0.01, 0.6, 0.005):
         if p_disc - d * d <= 0:
             return None
